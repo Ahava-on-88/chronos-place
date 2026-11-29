@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  FEED_COPY,
-  FILTER_NOTES,
-  MATCHES_COPY,
-} from '../src/components/discovery/discovery-copy';
+import { FEED_COPY, FILTER_NOTES, MATCHES_COPY } from '../src/components/discovery/discovery-copy';
 import { keyDecision, shortDate, SWIPE_MIN_PX, swipeDecision } from '../src/lib/discovery';
 
 describe('discovery rules (M3.5)', () => {

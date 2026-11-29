@@ -12,7 +12,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import * as proto from '../gen/chronos/disclosure/v1/disclosure.js';
 import type { ConditionStatus, GrantScope, HealthVisibility, Tier } from '../gen/graphql/types.js';
-import { ONBOARDING_FIELDS, PUBLIC_MUTATIONS, schemaPath } from '../src/graphql/index.js';
+import {
+  ONBOARDING_FIELDS,
+  PUBLIC_MUTATIONS,
+  VERIFIED_FIELDS,
+  schemaPath,
+} from '../src/graphql/index.js';
 
 const schema: GraphQLSchema = buildSchema(readFileSync(schemaPath, 'utf8'));
 
@@ -250,5 +255,23 @@ describe('generated types and public operations', () => {
     // Nothing that reads or writes a profile, a match or health data is reachable before onboarding.
     for (const name of ONBOARDING_FIELDS)
       expect(name).not.toMatch(/health|profile|feed|match|like/i);
+  });
+
+  it('gates every chat root field behind the selfie check (ADR-0022, ADR-0029)', () => {
+    const roots = [
+      ...Object.keys(schema.getQueryType()?.getFields() ?? {}),
+      ...Object.keys(schema.getMutationType()?.getFields() ?? {}),
+      ...Object.keys(schema.getSubscriptionType()?.getFields() ?? {}),
+    ];
+    for (const name of VERIFIED_FIELDS) expect(roots).toContain(name);
+    const chat = roots.filter((name) => /chat/i.test(name));
+    expect(chat.length).toBeGreaterThan(0);
+    expect([...VERIFIED_FIELDS].sort()).toEqual(chat.sort());
+  });
+
+  it('nudges about waiting chat messages with no content, sender or count', () => {
+    const fields = schema.getSubscriptionType()?.getFields() ?? {};
+    expect(Object.keys(fields)).toEqual(['chatWaiting']);
+    expect(String(fields['chatWaiting']?.type)).toBe('Boolean!');
   });
 });
