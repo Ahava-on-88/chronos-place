@@ -111,10 +111,27 @@ export function matchingResolvers(deps: MatchingResolverDeps): ResolverMap {
 
       blockedMembers: async (_parent, _args, ctx) => {
         const accountId = viewerOf(ctx);
-        const { blocked = [] } = await call<{
-          blocked?: { accountId: string; blockedAt: Date | WireTimestamp }[];
-        }>('listBlocked', { accountId });
-        return blocked.map((b) => ({ accountId: b.accountId, blockedAt: toDate(b.blockedAt) }));
+        // First names come from profile, which asks matching itself who was blocked (M3.5).
+        const [{ blocked = [] }, { names = [] }] = await Promise.all([
+          call<{ blocked?: { accountId: string; blockedAt: Date | WireTimestamp }[] }>(
+            'listBlocked',
+            { accountId },
+          ),
+          deps.profile
+            .call<{ names?: { accountId: string; displayName: string }[] }>(
+              'getBlockedMemberNames',
+              { blockerAccountId: accountId },
+            )
+            .catch((error: unknown) => {
+              throw fromGrpc(error);
+            }),
+        ]);
+        const byId = new Map(names.map((n) => [n.accountId, n.displayName]));
+        return blocked.map((b) => ({
+          accountId: b.accountId,
+          displayName: byId.get(b.accountId) ?? null,
+          blockedAt: toDate(b.blockedAt),
+        }));
       },
     },
 

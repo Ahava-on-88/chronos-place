@@ -32,7 +32,8 @@ service MatchingService {
   // One of the member's active matches: who it is with. NOT_FOUND unless the match is active and
   // theirs (sharing a health card names the match, not the person). Caller: gateway.
   rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
-  // Members the member has blocked, newest first (for settings). Caller: gateway.
+  // Members the member has blocked, newest first (for settings).
+  // Callers: gateway, profile (M3.5: the names on the blocked list).
   rpc ListBlocked(ListBlockedRequest) returns (ListBlockedResponse);
   // Whether two members are blocked either way, and their active match. Callers: disclosure-service, messaging (M4).
   rpc GetRelationship(GetRelationshipRequest) returns (GetRelationshipResponse);

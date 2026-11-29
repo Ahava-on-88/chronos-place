@@ -360,6 +360,8 @@ type MatchConnection {
 
 type BlockedMember {
   accountId: ID!
+  "First name only, shown to the member who did the block (M3.5, approved). Null without a profile."
+  displayName: String
   blockedAt: DateTime!
 }
 

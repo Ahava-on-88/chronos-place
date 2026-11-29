@@ -41,6 +41,10 @@ service ProfileService {
   // both members' preferences. Ids and the private-mode flag only; matching then removes blocks,
   // members already seen and private members who did not like the viewer. Caller: discovery.
   rpc FindCandidates(FindCandidatesRequest) returns (FindCandidatesResponse);
+  // The display names of the members the blocker has blocked, for their own settings (M3.5,
+  // approved: first name only, nothing else). Profile asks matching who those are; it never takes a
+  // list of ids from the caller, so nobody else's name can be fetched this way. Caller: gateway.
+  rpc GetBlockedMemberNames(GetBlockedMemberNamesRequest) returns (GetBlockedMemberNamesResponse);
 
   // Photos (TASKS M1.6, ADR-0024). Caller: gateway.
   // A presigned PUT into quarantine for one photo: valid 5 minutes, for exactly this content type
@@ -377,4 +381,18 @@ message FindCandidatesResponse {
   repeated Candidate candidates = 2;
   // Empty when there are no more.
   string next_page_token = 3;
+}
+
+message GetBlockedMemberNamesRequest {
+  string blocker_account_id = 1;
+}
+
+message BlockedMemberName {
+  string account_id = 1;
+  string display_name = 2;
+}
+
+message GetBlockedMemberNamesResponse {
+  // Only members who still have a profile.
+  repeated BlockedMemberName names = 1;
 }

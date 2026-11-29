@@ -180,3 +180,31 @@ describe('activity stays in ranking (ADR-0027)', () => {
     expect(JSON.stringify(cards)).not.toMatch(/activity|today/);
   });
 });
+
+describe('names on the blocked list (M3.5, approved: first name only)', () => {
+  it("gives the blocker their own blocks' first names, newest first, and nothing else", async () => {
+    const { service, blocks } = setup();
+    const [me, older, newer, someoneElse, theirTarget] = [id(), id(), id(), id(), id()];
+    await service.update(older, { displayName: 'Older', intent: 'dating', bio: 'Never shown' });
+    await service.update(newer, { displayName: 'Newer', intent: 'dating' });
+    await service.update(theirTarget, { displayName: 'Not yours', intent: 'dating' });
+    blocks.block(me, older);
+    blocks.block(me, newer);
+    // Someone else's block, and a member who blocked me: neither is on my list.
+    blocks.block(someoneElse, theirTarget);
+    blocks.block(theirTarget, me);
+    expect(await service.blockedNames(me)).toEqual([
+      { accountId: newer, displayName: 'Newer' },
+      { accountId: older, displayName: 'Older' },
+    ]);
+    // A member with no profile any more is left out, not shown as blank.
+    blocks.block(me, id());
+    expect(await service.blockedNames(me)).toHaveLength(2);
+  });
+
+  it('says matching is unavailable rather than showing an empty list', async () => {
+    const { service, blocks } = setup();
+    blocks.down = true;
+    await expect(service.blockedNames(id())).rejects.toThrow();
+  });
+});

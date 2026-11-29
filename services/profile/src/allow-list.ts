@@ -14,6 +14,7 @@ export const PROFILE_ALLOW_LIST: AllowList = {
     SetLocation: ['gateway'],
     GetPublicProfiles: ['gateway', 'discovery'],
     FindCandidates: ['discovery'],
+    GetBlockedMemberNames: ['gateway'],
     CreatePhotoUpload: ['gateway'],
     CompletePhotoUpload: ['gateway'],
     ListOwnPhotos: ['gateway'],

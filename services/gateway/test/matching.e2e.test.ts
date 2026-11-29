@@ -188,18 +188,33 @@ describe('blocks', () => {
     }
   });
 
-  it('lists the members the member blocked', async () => {
-    const [me, them] = [member(), member()];
+  it('lists the members the member blocked, with first names only (M3.5)', async () => {
+    const [me, them, gone] = [member(), member(), member()];
     matching.handlers.set('listBlocked', () => ({
-      blocked: [{ accountId: them, blockedAt: AT }],
+      blocked: [
+        { accountId: them, blockedAt: AT },
+        { accountId: gone, blockedAt: AT },
+      ],
     }));
-    const response = await gql(gateway.url, `{ blockedMembers { accountId blockedAt } }`, {
-      ...(await as(me)),
+    let asked: Record<string, unknown> | undefined;
+    profile.handlers.set('getBlockedMemberNames', (r) => {
+      asked = r;
+      return { names: [{ accountId: them, displayName: 'Lerato' }] };
     });
+    const response = await gql(
+      gateway.url,
+      `{ blockedMembers { accountId displayName blockedAt } }`,
+      await as(me),
+    );
     expect(response.body.data).toEqual({
-      blockedMembers: [{ accountId: them, blockedAt: AT_ISO }],
+      blockedMembers: [
+        { accountId: them, displayName: 'Lerato', blockedAt: AT_ISO },
+        { accountId: gone, displayName: null, blockedAt: AT_ISO },
+      ],
     });
     expect(called('listBlocked').at(-1)?.request).toEqual({ accountId: me });
+    // Profile is told only who is asking: it finds the blocks itself.
+    expect(asked).toEqual({ blockerAccountId: me });
   });
 
   it('says the service is unavailable, and nothing more, when matching is down', async () => {

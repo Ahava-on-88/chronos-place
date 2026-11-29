@@ -14,7 +14,7 @@ export const MATCHING_ALLOW_LIST: AllowList = {
     Unblock: ['gateway'],
     ListMatches: ['gateway'],
     GetMatch: ['gateway'],
-    ListBlocked: ['gateway'],
+    ListBlocked: ['gateway', 'profile'],
     GetRelationship: ['disclosure-service', 'messaging'],
     FilterVisible: ['profile', 'discovery'],
     FilterCandidates: ['discovery'],

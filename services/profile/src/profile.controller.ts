@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { Intent, PhotoModeration } from './db/schema.js';
 import type { PhotoView } from './photos/photo.service.js';
 import type { OwnProfileRecord } from './profiles/profile-store.js';
+import { MatchingUnavailable } from './matching/visibility.js';
 import type { CandidatesOutcome, PublicProfile } from './profiles/profile.service.js';
 import type { ProfileRuntime } from './runtime.js';
 
@@ -85,6 +86,7 @@ const schemas = {
     viewerAccountId: uuid,
     accountIds: z.array(uuid).max(100).default([]),
   }),
+  blockedNames: z.object({ blockerAccountId: uuid }),
   candidates: z.object({
     viewerAccountId: uuid,
     pageSize: z.number().int().min(0).max(500).default(0),
@@ -261,6 +263,19 @@ export class ProfileController {
       candidates: page.candidates,
       nextPageToken: page.next ? encodeCursor(page.next) : '',
     };
+  }
+
+  @GrpcMethod(SERVICE, 'GetBlockedMemberNames')
+  async getBlockedMemberNames(request: unknown) {
+    const { blockerAccountId } = parse(schemas.blockedNames, request);
+    try {
+      return { names: await this.#runtime.profiles.blockedNames(blockerAccountId) };
+    } catch (error) {
+      if (error instanceof MatchingUnavailable) {
+        throw new DomainError('unavailable', 'Service unavailable. Try again.');
+      }
+      throw error;
+    }
   }
 
   @GrpcMethod(SERVICE, 'CreatePhotoUpload')
