@@ -78,6 +78,8 @@ export interface ProfileStore {
    */
   publicProfiles(viewerId: string, ids: readonly string[]): Promise<PublicProfileRecord[]>;
   candidateViewer(viewerId: string): Promise<CandidateViewer | undefined>;
+  /** Display names only, for the blocked list (M3.5). */
+  displayNames(ids: readonly string[]): Promise<{ accountId: string; displayName: string }[]>;
   candidates(
     viewerId: string,
     viewerAge: number,
@@ -251,6 +253,16 @@ export class DrizzleProfileStore implements ProfileStore {
       .where(eq(profiles.accountId, accountId))
       .returning({ accountId: profiles.accountId });
     return updated.length > 0;
+  }
+
+  async displayNames(
+    ids: readonly string[],
+  ): Promise<{ accountId: string; displayName: string }[]> {
+    if (ids.length === 0) return [];
+    return this.#db
+      .select({ accountId: profiles.accountId, displayName: profiles.displayName })
+      .from(profiles)
+      .where(inArray(profiles.accountId, [...ids]));
   }
 
   /** The viewer's own search settings, or undefined without a profile. */

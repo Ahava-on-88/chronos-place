@@ -295,6 +295,22 @@ export class ProfileService {
     };
   }
 
+  /**
+   * First names of the members the blocker blocked (M3.5, approved: first name only). Matching
+   * says who they are; no caller-supplied ids, so nobody else's name can be fetched. In the order
+   * matching gives (newest first).
+   */
+  async blockedNames(blockerId: string): Promise<{ accountId: string; displayName: string }[]> {
+    const ids = await this.#d.visibility.blockedBy(blockerId);
+    const names = new Map(
+      (await this.#d.profiles.displayNames(ids)).map((n) => [n.accountId, n.displayName]),
+    );
+    return ids.flatMap((accountId) => {
+      const displayName = names.get(accountId);
+      return displayName === undefined ? [] : [{ accountId, displayName }];
+    });
+  }
+
   #changes(update: ProfileUpdate): ProfileChanges {
     const fields: Partial<ProfileFields> = {};
     if (update.displayName !== undefined) {

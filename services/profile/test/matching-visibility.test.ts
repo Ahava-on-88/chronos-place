@@ -10,7 +10,7 @@ import {
 } from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MatchingVisibility } from '../src/matching/visibility.js';
+import { MatchingUnavailable, MatchingVisibility } from '../src/matching/visibility.js';
 
 /** A stand-in matching service built from the real contract. */
 let answer: string[] | 'fail' = [];
@@ -27,6 +27,11 @@ beforeAll(async () => {
   ) as unknown as { chronos: { matching: { v1: { MatchingService: { service: never } } } } };
   server = new Server();
   server.addService(pkg.chronos.matching.v1.MatchingService.service, {
+    listBlocked: (call: ServerUnaryCall<unknown, unknown>, done: sendUnaryData<unknown>) => {
+      received.push(call.request);
+      if (answer === 'fail') done({ code: status.UNAVAILABLE, details: 'down' });
+      else done(null, { blocked: answer.map((accountId) => ({ accountId })) });
+    },
     filterVisible: (call: ServerUnaryCall<unknown, unknown>, done: sendUnaryData<unknown>) => {
       received.push(call.request);
       if (answer === 'fail') done({ code: status.UNAVAILABLE, details: 'down' });
@@ -62,5 +67,14 @@ describe('MatchingVisibility', () => {
   it('shows nobody when matching cannot answer (fail closed)', async () => {
     answer = 'fail';
     expect(await client.visibleTo(randomUUID(), [randomUUID()])).toEqual([]);
+  });
+
+  it('reads whom the member blocked, and throws rather than answer empty when down (M3.5)', async () => {
+    const [blocker, a, b] = [randomUUID(), randomUUID(), randomUUID()];
+    answer = [b, a];
+    expect(await client.blockedBy(blocker)).toEqual([b, a]);
+    expect(received.at(-1)).toEqual({ accountId: blocker });
+    answer = 'fail';
+    await expect(client.blockedBy(blocker)).rejects.toBeInstanceOf(MatchingUnavailable);
   });
 });

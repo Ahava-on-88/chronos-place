@@ -1,4 +1,4 @@
-import type { BlockVisibility } from '../../src/matching/visibility.js';
+import { type BlockVisibility, MatchingUnavailable } from '../../src/matching/visibility.js';
 import type { MemberFact, MemberFacts } from '../../src/identity/member-facts.js';
 import type { Point } from '../../src/profiles/location.js';
 import type {
@@ -133,6 +133,15 @@ export class InMemoryProfileStore implements ProfileStore {
     );
   }
 
+  displayNames(ids: readonly string[]): Promise<{ accountId: string; displayName: string }[]> {
+    return Promise.resolve(
+      ids.flatMap((id) => {
+        const row = this.rows.get(id);
+        return row ? [{ accountId: id, displayName: row.profile.displayName }] : [];
+      }),
+    );
+  }
+
   candidateViewer(viewerId: string): Promise<CandidateViewer | undefined> {
     const row = this.rows.get(viewerId);
     return Promise.resolve(
@@ -209,6 +218,24 @@ export class FakeBlocks implements BlockVisibility {
 
   /** `from:to` likes, for private mode: a private member is seen only by members they liked. */
   readonly likes = new Set<string>();
+  /** `blocker:blocked`, newest last, for the blocked list (M3.5). */
+  readonly directed: string[] = [];
+  down = false;
+
+  block(blocker: string, blocked: string): void {
+    this.pairs.add(FakeBlocks.key(blocker, blocked));
+    this.directed.push(`${blocker}:${blocked}`);
+  }
+
+  blockedBy(blockerId: string): Promise<string[]> {
+    if (this.down) return Promise.reject(new MatchingUnavailable());
+    return Promise.resolve(
+      this.directed
+        .filter((d) => d.startsWith(`${blockerId}:`))
+        .map((d) => d.slice(blockerId.length + 1))
+        .reverse(),
+    );
+  }
 
   visibleTo(
     viewerId: string,

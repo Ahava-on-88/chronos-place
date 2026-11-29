@@ -150,6 +150,11 @@ describe('M3.1 acceptance: a block hides both members from each other everywhere
       matchingClient.block({ blockerAccountId: lerato, blockedAccountId: ayanda }),
     );
 
+    // The blocked list: the blocker sees the first name, the blocked member sees nothing (M3.5).
+    expect(await profile.profiles.blockedNames(lerato)).toEqual([
+      { accountId: ayanda, displayName: 'Ayanda' },
+    ]);
+    expect(await profile.profiles.blockedNames(ayanda)).toEqual([]);
     // Profiles: hidden both ways; everyone else still visible.
     expect(await sees(ayanda, lerato)).toEqual([]);
     expect(await sees(lerato, ayanda)).toEqual([]);

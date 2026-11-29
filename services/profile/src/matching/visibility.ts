@@ -18,8 +18,13 @@ export interface BlockVisibility {
     ids: readonly string[],
     privateIds?: readonly string[],
   ): Promise<string[]>;
+  /** Whom the member has blocked, from matching itself (M3.5). Throws if matching cannot say. */
+  blockedBy(blockerId: string): Promise<string[]>;
   close?(): void;
 }
+
+/** Matching did not answer: the caller is told so, never given an empty list as if it were true. */
+export class MatchingUnavailable extends Error {}
 
 const MATCHING_PROTO = fileURLToPath(
   import.meta.resolve('@chronos/contracts/proto/chronos/matching/v1/matching.proto'),
@@ -38,7 +43,7 @@ type Unary = (
  * never be bypassed because a service is down (fail closed).
  */
 export class MatchingVisibility implements BlockVisibility {
-  readonly #client: { filterVisible: Unary; close: () => void };
+  readonly #client: { filterVisible: Unary; listBlocked: Unary; close: () => void };
 
   constructor(
     address: string,
@@ -57,8 +62,27 @@ export class MatchingVisibility implements BlockVisibility {
     };
     this.#client = new pkg.chronos.matching.v1.MatchingService(address, channelCredentials) as {
       filterVisible: Unary;
+      listBlocked: Unary;
       close: () => void;
     };
+  }
+
+  blockedBy(blockerId: string): Promise<string[]> {
+    return new Promise((resolve, reject) => {
+      this.#client.listBlocked(
+        { accountId: blockerId },
+        new Metadata(),
+        { deadline: new Date(Date.now() + TIMEOUT_MS) },
+        (error, response) => {
+          if (error) {
+            reject(new MatchingUnavailable());
+            return;
+          }
+          const blocked = (response as { blocked?: { accountId: string }[] }).blocked ?? [];
+          resolve(blocked.map((b) => b.accountId));
+        },
+      );
+    });
   }
 
   visibleTo(
