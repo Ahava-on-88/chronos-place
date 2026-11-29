@@ -58,7 +58,7 @@ describe('messaging protobuf messages', () => {
           sentAt: new Date('2026-11-29T12:00:00.000Z'),
         },
       ],
-      hasMore: false,
+      nextPageToken: '',
     });
     const decoded = messaging.ListEnvelopesResponse.decode(
       messaging.ListEnvelopesResponse.encode(response).finish(),

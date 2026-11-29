@@ -125,12 +125,13 @@ message ListEnvelopesRequest {
   string device_id = 2;
   // 1 to 100; 50 when unset.
   uint32 page_size = 3;
-  // The last envelope_id of the previous page.
-  string after = 4;
+  // The next_page_token of the previous page.
+  string page_token = 4;
 }
 message ListEnvelopesResponse {
   repeated Envelope envelopes = 1;
-  bool has_more = 2;
+  // Empty on the last page.
+  string next_page_token = 2;
 }
 
 message AckEnvelopesRequest {

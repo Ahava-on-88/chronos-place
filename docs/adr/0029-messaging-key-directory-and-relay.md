@@ -14,7 +14,7 @@ Status: Accepted (2026-11-29, product owner approved the M4.2 plan and decisions
   - `fallback_keys`: one per device (key id, public key, signature), replaced when a new one is published;
   - `one_time_keys`: device, key id, public key, signature. Deleted as each is handed out. At most 100 per device;
   - `envelopes`:
-    - UUIDv7 id, so ids sort by time;
+    - a random UUID id; pages are ordered by (sent at, id);
     - sender account and device, recipient account and device, match id;
     - kind (pre-key or message), ciphertext (at most 64 KiB), and the client's message id for idempotency;
     - sent at, and expires at (sent at plus 30 days).
