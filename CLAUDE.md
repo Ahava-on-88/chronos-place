@@ -103,7 +103,7 @@ pnpm test:integration        # Testcontainers-backed tests (needs Docker)
 pnpm test:acceptance         # cross-service acceptance tests in tools/acceptance (real runtimes; needs Docker or TEST_* services)
 pnpm test:privacy            # leakage tests (logs, events, notifications)
 pnpm test:e2e                # Playwright tests for apps/web (starts the app itself; PLAYWRIGHT_CHROME_PATH=/path/to/chrome uses an installed Chrome)
-pnpm test:e2e:stack          # onboarding end to end against the real identity, profile and gateway, with axe checks (needs the stack up)
+pnpm test:e2e:stack          # onboarding and like → match end to end against the real services, with axe checks (needs the stack up; 6 codes a run, of 20 an hour per address)
 pnpm db:migrate              # core-database migrations (identity, profile and matching). Needs the stack up
 pnpm db:migrate:vault        # Health Vault migrations, roles and audit-log lock (restricted/vault-db). Needs the stack up
 pnpm seed                    # synthetic members into the local core DB (tools/seed; --members N, --reset). Needs db:migrate

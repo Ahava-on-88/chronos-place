@@ -261,3 +261,106 @@ mutation SetHealthVisibility($visibility: HealthVisibility!, $filterOptIn: Boole
 mutation SetHealthFilters($conditionCodes: [String!]!) {
   setHealthFilters(conditionCodes: $conditionCodes)
 }
+
+# Discovery and matches (TASKS M3.5). Other members' cards: approved photos, rounded distance only.
+
+query Feed($first: Int, $after: String) {
+  feed(first: $first, after: $after) {
+    status
+    conditionFilter
+    edges {
+      node {
+        id
+        displayName
+        age
+        bio
+        areaLabel
+        distanceKm
+        verified
+        photos {
+          id
+          url
+          width
+          height
+        }
+        prompts {
+          id
+          question
+          answer
+        }
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}
+
+mutation Like($accountId: ID!) {
+  like(accountId: $accountId) {
+    matched
+    match {
+      id
+      profile {
+        id
+        displayName
+      }
+    }
+  }
+}
+
+mutation Pass($accountId: ID!) {
+  pass(accountId: $accountId)
+}
+
+mutation Block($accountId: ID!) {
+  block(accountId: $accountId)
+}
+
+mutation Unblock($accountId: ID!) {
+  unblock(accountId: $accountId)
+}
+
+query Matches($first: Int, $after: String) {
+  matches(first: $first, after: $after) {
+    edges {
+      node {
+        id
+        matchedAt
+        profile {
+          id
+          displayName
+          age
+          photos {
+            id
+            url
+          }
+        }
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}
+
+mutation Unmatch($matchId: ID!) {
+  unmatch(matchId: $matchId)
+}
+
+query BlockedMembers {
+  blockedMembers {
+    accountId
+    displayName
+    blockedAt
+  }
+}
+
+mutation SetArea($location: LocationInput!) {
+  updateProfile(input: { location: $location }) {
+    id
+    sharesDistance
+  }
+}

@@ -6,45 +6,10 @@
  * Needs the local stack and the gateway, identity and profile services running; see
  * `pnpm test:e2e:stack`. Left out of `pnpm test:e2e` (playwright.config.ts). Synthetic data only.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/axe';
 import { solidPng } from '../support/png';
-
-/** Local Mailpit, where identity delivers codes in development (ADR-0006). */
-const MAILPIT = 'http://127.0.0.1:8025';
-
-/**
- * A synthetic South African mobile number. The local "SMS" only shows the last two digits, so
- * the first of them is the worker's index: runs in parallel never read each other's codes.
- */
-function syntheticNumber(worker: number) {
-  const middle = String(Math.floor(Math.random() * 1e5)).padStart(5, '0');
-  return `082${middle}${String(worker % 10)}${String(Math.floor(Math.random() * 10))}`;
-}
-
-/** The code from the newest local "SMS" to this number (Mailpit stands in for the provider). */
-async function codeFor(page: Page, number: string, after: number): Promise<string> {
-  const subject = `SMS to ••${number.slice(-2)}`;
-  let code: string | undefined;
-  await expect
-    .poll(
-      async () => {
-        const res = await page.request.get(`${MAILPIT}/api/v1/messages?limit=50`);
-        const { messages } = (await res.json()) as {
-          messages: { Created: string; Subject: string; Snippet: string }[];
-        };
-        // Newest first; the exact subject, sent after this sign-in started.
-        const fresh = messages.find(
-          (m) => m.Subject === subject && Date.parse(m.Created) >= after - 1000,
-        );
-        code = /\b(\d{6})\b/.exec(fresh?.Snippet ?? '')?.[1];
-        return code;
-      },
-      { message: 'the one-time code reaches Mailpit', timeout: 15_000 },
-    )
-    .toBeTruthy();
-  return code ?? '';
-}
+import { codeFor, syntheticNumber } from './members';
 
 test('a new member signs up and onboards, accessibly, against the real services', async ({
   page,
@@ -63,7 +28,11 @@ test('a new member signs up and onboards, accessibly, against the real services'
   await page.getByRole('button', { name: 'Verify' }).click();
 
   // Step 1: consent.
-  await expect(page.getByRole('heading', { name: 'Before we begin' })).toBeVisible();
+  // The stack runs the app in development mode, which compiles each page on its first visit:
+  // with several tests at once that can take longer than the default 5 s.
+  await expect(page.getByRole('heading', { name: 'Before we begin' })).toBeVisible({
+    timeout: 30_000,
+  });
   await expectAccessible(page, 'step 1: consent');
   await page.getByLabel(/I agree to the Terms of Service/).check();
   await page.getByLabel(/I have read the Privacy Policy/).check();
