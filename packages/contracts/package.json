@@ -25,6 +25,10 @@
       "types": "./dist/gen/chronos/discovery/v1/discovery.d.ts",
       "default": "./dist/gen/chronos/discovery/v1/discovery.js"
     },
+    "./messaging": {
+      "types": "./dist/gen/chronos/messaging/v1/messaging.d.ts",
+      "default": "./dist/gen/chronos/messaging/v1/messaging.js"
+    },
     "./events": {
       "types": "./dist/src/events/index.d.ts",
       "default": "./dist/src/events/index.js"
@@ -32,6 +36,10 @@
     "./graphql": {
       "types": "./dist/src/graphql/index.d.ts",
       "default": "./dist/src/graphql/index.js"
+    },
+    "./chat": {
+      "types": "./dist/src/chat/index.d.ts",
+      "default": "./dist/src/chat/index.js"
     },
     "./graphql/types": {
       "types": "./dist/gen/graphql/types.d.ts"

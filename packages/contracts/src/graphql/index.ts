@@ -35,7 +35,14 @@ export const ONBOARDING_FIELDS = [
 
 /**
  * Root fields that need a passed selfie liveness check (ADR-0022, M1.4 AC: messaging blocked until
- * verified). Messaging fields join this list when they are added to the schema (M4); the gateway
- * refuses them with VERIFICATION_REQUIRED until the account is verified.
+ * verified): every chat field (M4.2, ADR-0029). The gateway refuses them with
+ * VERIFICATION_REQUIRED until the account is verified.
  */
-export const VERIFIED_FIELDS: readonly string[] = [];
+export const VERIFIED_FIELDS: readonly string[] = [
+  'chatEnvelopes',
+  'publishChatKeys',
+  'claimChatKeys',
+  'sendChatEnvelope',
+  'ackChatEnvelopes',
+  'chatWaiting',
+];

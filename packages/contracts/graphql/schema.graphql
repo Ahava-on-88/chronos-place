@@ -29,6 +29,12 @@ type Query {
   matches(first: Int = 50, after: String): MatchConnection!
   "Members the member has blocked, newest first, so a block can be undone from settings."
   blockedMembers: [BlockedMember!]!
+  """
+  Encrypted chat messages waiting for the member's device, oldest first (ADR-0029). At most 100
+  per page. Messages from a member the viewer can no longer hear from are left out. Needs a passed
+  selfie check.
+  """
+  chatEnvelopes(deviceId: ID!, first: Int = 50, after: String): ChatEnvelopeConnection!
 
   "The member's own health profile. Null when none has been created."
   myHealthProfile: HealthProfile
@@ -84,6 +90,21 @@ type Mutation {
   unblock(accountId: ID!): Boolean!
   report(input: ReportInput!): Report!
 
+  """
+  Publishes the member's chat device keys (ADR-0028, ADR-0029). A different identity key replaces
+  the device, and messages waiting for the old one are deleted. Needs a passed selfie check.
+  """
+  publishChatKeys(input: ChatKeysInput!): ChatDevice!
+  "The keys to start an encrypted chat with a current match. Needs a passed selfie check."
+  claimChatKeys(matchId: ID!): ChatKeyBundle!
+  """
+  Sends one encrypted message to a current match, kept for 30 days at most. At most 30 a minute.
+  Needs a passed selfie check.
+  """
+  sendChatEnvelope(input: ChatEnvelopeInput!): SentChatEnvelope!
+  "Deletes messages the device has received. Returns how many were deleted."
+  ackChatEnvelopes(deviceId: ID!, envelopeIds: [ID!]!): Int!
+
   upsertHealthProfile(input: HealthProfileInput!): HealthProfile!
   setHealthVisibility(visibility: HealthVisibility!, filterOptIn: Boolean): HealthProfile!
   setHealthFilters(conditionCodes: [String!]!): [String!]!
@@ -104,6 +125,117 @@ type Mutation {
   all data is erased within 30 days. Returns the account, now PENDING_ERASURE.
   """
   deleteAccount(challengeId: ID!, code: String!): Account!
+}
+
+"Over the WebSocket at /graphql/ws (ADR-0029)."
+type Subscription {
+  """
+  Fires when chat messages are waiting for the member. Carries nothing else: no sender, no count,
+  no content. Fetch them with chatEnvelopes. Needs a passed selfie check.
+  """
+  chatWaiting: Boolean!
+}
+
+# ---- Chat (ADR-0028, ADR-0029) -----------------------------------------------------------------
+# The server never sees message content: ciphertext is Olm output, in standard base64.
+
+"An Olm one-time key, unpadded base64."
+input ChatOneTimeKeyInput {
+  keyId: String!
+  publicKey: String!
+  "Ed25519 signature by the device's signing key (ADR-0029)."
+  signature: String!
+}
+
+input ChatFallbackKeyInput {
+  keyId: String!
+  publicKey: String!
+  "Ed25519 signature by the device's signing key (ADR-0029)."
+  signature: String!
+}
+
+input ChatKeysInput {
+  "Curve25519 identity key, unpadded base64."
+  identityKey: String!
+  "Ed25519 signing key, unpadded base64."
+  signingKey: String!
+  "Required when the device is new."
+  fallbackKey: ChatFallbackKeyInput
+  "At most 100; the pool never holds more than 100."
+  oneTimeKeys: [ChatOneTimeKeyInput!]! = []
+}
+
+type ChatDevice {
+  deviceId: ID!
+  "One-time keys left on the server; top up when it runs low."
+  oneTimeKeyCount: Int!
+  "True when this call created the device or replaced an older one."
+  replaced: Boolean!
+}
+
+type ChatOneTimeKey {
+  keyId: String!
+  publicKey: String!
+  signature: String!
+}
+
+type ChatFallbackKey {
+  keyId: String!
+  publicKey: String!
+  signature: String!
+}
+
+type ChatKeyBundle {
+  deviceId: ID!
+  identityKey: String!
+  signingKey: String!
+  "Null when none are left; use the fallback key."
+  oneTimeKey: ChatOneTimeKey
+  fallbackKey: ChatFallbackKey!
+}
+
+enum ChatEnvelopeKind {
+  "The first message of a session."
+  PRE_KEY
+  MESSAGE
+}
+
+input ChatEnvelopeInput {
+  matchId: ID!
+  "The member's own device."
+  deviceId: ID!
+  "The device the message was encrypted for. Fails with CHAT_DEVICE_CHANGED if it is no longer current."
+  recipientDeviceId: ID!
+  kind: ChatEnvelopeKind!
+  "Standard base64, at most 64 KiB decoded."
+  ciphertext: String!
+  "A UUID chosen by the client. Sending the same one again returns the first result."
+  clientMessageId: ID!
+}
+
+type SentChatEnvelope {
+  id: ID!
+  sentAt: DateTime!
+}
+
+type ChatEnvelope {
+  id: ID!
+  matchId: ID!
+  senderDeviceId: ID!
+  kind: ChatEnvelopeKind!
+  "Standard base64."
+  ciphertext: String!
+  sentAt: DateTime!
+}
+
+type ChatEnvelopeEdge {
+  cursor: String!
+  node: ChatEnvelope!
+}
+
+type ChatEnvelopeConnection {
+  edges: [ChatEnvelopeEdge!]!
+  pageInfo: PageInfo!
 }
 
 # ---- Data export (ADR-0025) ------------------------------------------------------------------

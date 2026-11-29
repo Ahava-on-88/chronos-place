@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package chronos.messaging.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Key directory and encrypted envelope relay (TASKS M4.2, ADR-0028, ADR-0029).
+//
+// Conventions
+// - Callers are authenticated by mTLS identity and checked against a per-method allow-list (M2.5).
+// - The service never sees message content. It holds public keys and ciphertext it cannot read,
+//   and never logs, publishes or returns either outside these RPCs (CLAUDE.md rule 3).
+// - Keys are vodozemac (Olm) values in unpadded base64: Curve25519 and Ed25519 public keys are 43
+//   characters, Ed25519 signatures 86. The service checks the format only; clients verify
+//   signatures (ADR-0029).
+// - One device per account at GA (ADR-0003). Publishing a different identity key replaces the
+//   device: its keys and the envelopes waiting for it are deleted, since nothing can decrypt them.
+// - Two members may exchange keys and envelopes only with an active match and no block either way.
+//   The service asks matching's GetRelationship on every claim, send and fetch, and treats
+//   "matching unreachable" as "not allowed".
+// - gRPC status codes: INVALID_ARGUMENT for bad input, NOT_FOUND when the other member is not an
+//   active, unblocked match or has no device, FAILED_PRECONDITION when the device named is not the
+//   current one (claim keys again), UNAVAILABLE when matching cannot be reached. Messages are fixed
+//   and never say whether someone blocked or unmatched.
+service MessagingService {
+  // Creates or updates the caller's device: identity keys, the signed fallback key, and one-time
+  // keys to add. Caller: gateway.
+  rpc PublishKeys(PublishKeysRequest) returns (PublishKeysResponse);
+  // Hands out the keys needed to start a session with a match's device: one one-time key (deleted
+  // as it is handed out) or, when none are left, the fallback key. Caller: gateway.
+  rpc ClaimKeyBundle(ClaimKeyBundleRequest) returns (ClaimKeyBundleResponse);
+  // Stores one envelope for the recipient's current device, for 30 days at most. Caller: gateway.
+  rpc SendEnvelope(SendEnvelopeRequest) returns (SendEnvelopeResponse);
+  // Envelopes waiting for the caller's device, oldest first. Leaves out any from a member the
+  // caller is no longer allowed to hear from. Caller: gateway.
+  rpc ListEnvelopes(ListEnvelopesRequest) returns (ListEnvelopesResponse);
+  // Deletes envelopes the caller's device has received. Caller: gateway.
+  rpc AckEnvelopes(AckEnvelopesRequest) returns (AckEnvelopesResponse);
+}
+
+message OneTimeKey {
+  // Chosen by the client's Olm account; unique per device.
+  string key_id = 1;
+  string public_key = 2;
+  // Ed25519 signature by the device's signing key, over the message ADR-0029 defines.
+  string signature = 3;
+}
+
+message FallbackKey {
+  string key_id = 1;
+  string public_key = 2;
+  // Ed25519 signature by the device's signing key, over the message ADR-0029 defines.
+  string signature = 3;
+}
+
+message PublishKeysRequest {
+  string account_id = 1;
+  // Curve25519 identity key.
+  string identity_key = 2;
+  // Ed25519 signing key.
+  string signing_key = 3;
+  // Replaces the stored fallback key when set. Required when the device is new.
+  FallbackKey fallback_key = 4;
+  // Added to the pool. At most 100 per call, and the pool never holds more than 100.
+  repeated OneTimeKey one_time_keys = 5;
+}
+message PublishKeysResponse {
+  string device_id = 1;
+  // One-time keys left in the pool, so the client knows when to top it up.
+  uint32 one_time_key_count = 2;
+  // True when this call created the device or replaced an older one.
+  bool device_replaced = 3;
+}
+
+message ClaimKeyBundleRequest {
+  string account_id = 1;
+  string other_account_id = 2;
+}
+message ClaimKeyBundleResponse {
+  string device_id = 1;
+  string identity_key = 2;
+  string signing_key = 3;
+  // Unset when the pool is empty; the client then uses the fallback key.
+  OneTimeKey one_time_key = 4;
+  FallbackKey fallback_key = 5;
+}
+
+enum EnvelopeKind {
+  ENVELOPE_KIND_UNSPECIFIED = 0;
+  // An Olm pre-key message: the first message of a session.
+  ENVELOPE_KIND_PRE_KEY = 1;
+  // An ordinary Olm message.
+  ENVELOPE_KIND_MESSAGE = 2;
+}
+
+message SendEnvelopeRequest {
+  string sender_account_id = 1;
+  string sender_device_id = 2;
+  string recipient_account_id = 3;
+  // The recipient device the client encrypted for. FAILED_PRECONDITION if it is no longer current.
+  string recipient_device_id = 4;
+  EnvelopeKind kind = 5;
+  // At most 64 KiB.
+  bytes ciphertext = 6;
+  // A UUID the client chooses. Sending the same one again returns the first envelope.
+  string client_message_id = 7;
+}
+message SendEnvelopeResponse {
+  string envelope_id = 1;
+  google.protobuf.Timestamp sent_at = 2;
+}
+
+message Envelope {
+  string envelope_id = 1;
+  // The match it was sent in, so the client can tell whose it is.
+  string match_id = 2;
+  string sender_device_id = 3;
+  EnvelopeKind kind = 4;
+  bytes ciphertext = 5;
+  google.protobuf.Timestamp sent_at = 6;
+}
+
+message ListEnvelopesRequest {
+  string account_id = 1;
+  string device_id = 2;
+  // 1 to 100; 50 when unset.
+  uint32 page_size = 3;
+  // The last envelope_id of the previous page.
+  string after = 4;
+}
+message ListEnvelopesResponse {
+  repeated Envelope envelopes = 1;
+  bool has_more = 2;
+}
+
+message AckEnvelopesRequest {
+  string account_id = 1;
+  string device_id = 2;
+  // At most 100. Ids that are not the device's, or already gone, are ignored.
+  repeated string envelope_ids = 3;
+}
+message AckEnvelopesResponse {
+  uint32 deleted = 1;
+}
