@@ -28,6 +28,12 @@ export class SigningKeyCache {
   async resolve(kid: string): Promise<KeyObject | undefined> {
     const known = this.#keys.get(kid);
     if (known) return known;
+    // A refresh already under way may be the one that brings this key: wait for it. Without
+    // this, requests that arrive during the fetch after a rotation were refused as signed out.
+    if (this.#inflight) {
+      await this.#inflight;
+      return this.#keys.get(kid);
+    }
     if (this.#now() - this.#lastFetch >= REFETCH_INTERVAL_MS) await this.refresh();
     return this.#keys.get(kid);
   }

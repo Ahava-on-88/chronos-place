@@ -100,6 +100,31 @@ describe('signing key cache', () => {
     await cache.resolve('forged-3');
     expect(fetches).toBe(2);
   });
+
+  it('lets every request that arrives during a fetch wait for it, after a new key', async () => {
+    // Found by the M3.5 stack test: requests arriving while the fetch for a new key was under way
+    // skipped it (throttled) and were refused as signed out.
+    let release: () => void = () => undefined;
+    let fetches = 0;
+    const cache = new SigningKeyCache({
+      fetch: () => {
+        fetches += 1;
+        return new Promise((resolve) => {
+          release = () => {
+            resolve([{ kid, jwkJson: JSON.stringify(jwk) }]);
+          };
+        });
+      },
+    });
+    const together = [cache.resolve(kid), cache.resolve(kid), cache.resolve(kid)];
+    release();
+    const keys = await Promise.all(together);
+    expect(keys.every((k) => k !== undefined)).toBe(true);
+    expect(fetches).toBe(1);
+    // A forged kid during a fetch waits too, and still gets nothing.
+    const forged = cache.resolve('forged');
+    expect(await forged).toBeUndefined();
+  });
 });
 
 describe('guard: root fields', () => {
