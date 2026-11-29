@@ -103,3 +103,56 @@ test('every onboarding step, in the dark theme', async ({ page }) => {
   await expect(page.getByRole('alert').filter({ hasText: /./ })).toHaveText(/Too many uploads/);
   await expectAccessible(page, 'dark: photos with a rejected photo and an error');
 });
+
+test('discovery, the match moment, matches and blocked members, in the dark theme', async ({
+  page,
+}) => {
+  await signedIn(page);
+  const thabo = {
+    id: '11111111-1111-4111-8111-000000000002',
+    displayName: 'Thabo',
+    age: 34,
+    bio: 'Synthetic bio.',
+    areaLabel: 'Soweto',
+    distanceKm: 4,
+    verified: true,
+    photos: [],
+    prompts: [{ id: 'laugh', question: 'What makes me laugh', answer: 'Synthetic answer' }],
+  };
+  await mockGraphQL(page, {
+    Feed: () => ({
+      feed: {
+        status: 'OK',
+        conditionFilter: 'TOO_FEW_NEARBY',
+        edges: [{ node: thabo }],
+        pageInfo: { endCursor: null, hasNextPage: false },
+      },
+    }),
+    Like: () => ({
+      like: { matched: true, match: { id: 'm1', profile: { id: thabo.id, displayName: 'Thabo' } } },
+    }),
+    Matches: () => ({
+      matches: {
+        edges: [{ node: { id: 'm1', matchedAt: '2026-12-03T08:00:00.000Z', profile: thabo } }],
+        pageInfo: { endCursor: null, hasNextPage: false },
+      },
+    }),
+    BlockedMembers: () => ({
+      blockedMembers: [
+        { accountId: 'b1', displayName: 'Lerato', blockedAt: '2026-12-01T10:00:00.000Z' },
+      ],
+    }),
+  });
+  await page.goto('/feed');
+  await expect(page.getByRole('article', { name: 'Thabo, 34' })).toBeVisible();
+  await expectAccessible(page, 'dark: feed with a filter note');
+  await page.getByRole('button', { name: 'Like Thabo' }).click();
+  await expect(page.getByRole('dialog', { name: "It's a match!" })).toBeVisible();
+  await expectAccessible(page, 'dark: the match moment');
+  await page.goto('/matches');
+  await expect(page.getByText('Thabo, 34')).toBeVisible();
+  await expectAccessible(page, 'dark: matches');
+  await page.goto('/profile');
+  await expect(page.getByRole('region', { name: 'Blocked members' })).toBeVisible();
+  await expectAccessible(page, 'dark: blocked members');
+});

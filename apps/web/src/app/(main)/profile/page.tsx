@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BlockedMembers } from '@/components/discovery/BlockedMembers';
 
 export const metadata: Metadata = { title: 'Profile' };
 
@@ -25,6 +26,9 @@ export default function ProfilePage() {
           Your data and account
         </Link>
       </p>
+      <div className="mt-8">
+        <BlockedMembers />
+      </div>
     </section>
   );
 }
