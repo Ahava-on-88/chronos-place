@@ -32,3 +32,4 @@ Status values: Proposed, Accepted, Superseded. Decisions below were taken by the
 | 0026 | Discovery candidates: no new copy of member data, both-way age and gender fit, no location means no feed, matching enforces private mode | Accepted |
 | 0027 | Ranking v1: five signals with balanced weights, photos count lightly, activity for ordering only | Accepted |
 | 0029 | Messaging service: key directory and envelope relay, matched and unblocked only, content-free WebSocket nudge, 30 sends a minute | Accepted (core-restore erasure open) |
+| 0030 | Web chat: per-member encrypted history, only Sign out deletes it, trust on first use with a notice, neutral tab title | Accepted |

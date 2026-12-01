@@ -1,0 +1,285 @@
+/**
+ * Chat screens (TASKS M4.3) in two browsers, Thandi's and Kagiso's, with the gateway mocked by a
+ * shared in-memory relay and the encryption module replaced by a TEST-ONLY stand-in
+ * (support/fake-chat-crypto.js; the real one is packages/chat-crypto). Synthetic people only.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expectAccessible } from './support/axe';
+import { gqlError, mockGraphQL, signedIn } from './support/graphql';
+
+const FAKE_CRYPTO = readFileSync(path.join(__dirname, 'support', 'fake-chat-crypto.js'), 'utf8');
+const MATCH = '22222222-2222-4222-8222-000000000001';
+const THANDI = { id: '33333333-3333-4333-8333-000000000001', name: 'Thandi' };
+const KAGISO = { id: '33333333-3333-4333-8333-000000000002', name: 'Kagiso' };
+
+interface Envelope {
+  id: string;
+  matchId: string;
+  senderDeviceId: string;
+  kind: string;
+  ciphertext: string;
+  sentAt: string;
+  to: string;
+}
+
+/** The messaging service's rules, enough for two members in one match. */
+class Relay {
+  devices = new Map<
+    string,
+    {
+      deviceId: string;
+      identityKey: string;
+      signingKey: string;
+      fallbackKey: object;
+      oneTimeKeys: object[];
+    }
+  >();
+  envelopes: Envelope[] = [];
+  nudges = new Map<string, () => void>();
+  matched = true;
+  #n = 0;
+  next() {
+    this.#n += 1;
+    return this.#n;
+  }
+}
+
+async function member(browser: Browser, relay: Relay, me: typeof THANDI, other: typeof THANDI) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signedIn(page);
+  await page.route('**/chat-crypto/chronos_chat_crypto.js', (route) =>
+    route.fulfill({ body: FAKE_CRYPTO, contentType: 'text/javascript' }),
+  );
+  // The chat socket, speaking enough graphql-ws to deliver "messages waiting".
+  await page.routeWebSocket('**/api/graphql/ws', (ws) => {
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as { type: string; id?: string };
+      if (message.type === 'connection_init') ws.send(JSON.stringify({ type: 'connection_ack' }));
+      if (message.type === 'subscribe' && message.id) {
+        const id = message.id;
+        relay.nudges.set(me.id, () => {
+          ws.send(JSON.stringify({ type: 'next', id, payload: { data: { chatWaiting: true } } }));
+        });
+      }
+    });
+  });
+  const calls = await mockGraphQL(page, {
+    Account: () => ({ account: { id: me.id, status: 'ACTIVE' } }),
+    Matches: () => ({
+      matches: {
+        edges: relay.matched
+          ? [
+              {
+                node: {
+                  id: MATCH,
+                  matchedAt: '2026-11-30T10:00:00.000Z',
+                  profile: { id: other.id, displayName: other.name, age: 30, photos: [] },
+                },
+              },
+            ]
+          : [],
+        pageInfo: { endCursor: null, hasNextPage: false },
+      },
+    }),
+    PublishChatKeys: (v) => {
+      const input = v['input'] as {
+        identityKey: string;
+        signingKey: string;
+        fallbackKey?: object;
+        oneTimeKeys: object[];
+      };
+      const current = relay.devices.get(me.id);
+      const device =
+        current?.identityKey === input.identityKey
+          ? current
+          : {
+              deviceId: `44444444-4444-4444-8444-${String(relay.next()).padStart(12, '0')}`,
+              identityKey: input.identityKey,
+              signingKey: input.signingKey,
+              fallbackKey: input.fallbackKey ?? {},
+              oneTimeKeys: [] as object[],
+            };
+      device.oneTimeKeys.push(...input.oneTimeKeys);
+      relay.devices.set(me.id, device);
+      return {
+        publishChatKeys: {
+          deviceId: device.deviceId,
+          oneTimeKeyCount: device.oneTimeKeys.length,
+          replaced: device !== current,
+        },
+      };
+    },
+    ClaimChatKeys: () => {
+      const device = relay.devices.get(other.id);
+      if (!device || !relay.matched) return gqlError('NOT_FOUND', 'That chat is not available.');
+      return {
+        claimChatKeys: {
+          deviceId: device.deviceId,
+          identityKey: device.identityKey,
+          signingKey: device.signingKey,
+          oneTimeKey: device.oneTimeKeys.shift() ?? null,
+          fallbackKey: device.fallbackKey,
+        },
+      };
+    },
+    SendChatEnvelope: (v) => {
+      if (!relay.matched) return gqlError('NOT_FOUND', 'That chat is not available.');
+      const input = v['input'] as {
+        matchId: string;
+        deviceId: string;
+        kind: string;
+        ciphertext: string;
+      };
+      const n = relay.next();
+      const sentAt = new Date(Date.UTC(2026, 11, 1, 12, 0, n)).toISOString();
+      relay.envelopes.push({
+        id: `55555555-5555-4555-8555-${String(n).padStart(12, '0')}`,
+        matchId: input.matchId,
+        senderDeviceId: input.deviceId,
+        kind: input.kind,
+        ciphertext: input.ciphertext,
+        sentAt,
+        to: other.id,
+      });
+      relay.nudges.get(other.id)?.();
+      return { sendChatEnvelope: { id: `e${String(n)}`, sentAt } };
+    },
+    ChatEnvelopes: () => ({
+      chatEnvelopes: {
+        edges: relay.envelopes
+          .filter((e) => e.to === me.id)
+          .map((e) => ({
+            node: {
+              id: e.id,
+              matchId: e.matchId,
+              senderDeviceId: e.senderDeviceId,
+              kind: e.kind,
+              ciphertext: e.ciphertext,
+              sentAt: e.sentAt,
+            },
+          })),
+        pageInfo: { endCursor: null, hasNextPage: false },
+      },
+    }),
+    AckChatEnvelopes: (v) => {
+      const ids = v['envelopeIds'] as string[];
+      const before = relay.envelopes.length;
+      relay.envelopes = relay.envelopes.filter((e) => !(e.to === me.id && ids.includes(e.id)));
+      return { ackChatEnvelopes: before - relay.envelopes.length };
+    },
+    SignOut: () => ({ signOut: true }),
+  });
+  return { page, context, calls };
+}
+
+const composer = (page: Page, name: string) =>
+  page.getByRole('textbox', { name: `Message ${name}` });
+
+test('two matched members chat, with only ciphertext reaching the server', async ({ browser }) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+
+  await kagiso.page.goto(`/chat/${MATCH}`);
+  await thandi.page.goto('/matches');
+  await thandi.page.getByRole('link', { name: 'Message Kagiso' }).click();
+  await expect(thandi.page.getByRole('heading', { name: 'Chat with Kagiso' })).toBeVisible();
+  await expect(
+    thandi.page.getByText(
+      'Say hello to Kagiso. Messages are encrypted, so only the two of you can read them.',
+    ),
+  ).toBeVisible();
+  await expect(thandi.page.getByText(/Your messages are kept only in this browser/)).toBeVisible();
+  await expectAccessible(thandi.page, 'empty chat');
+
+  await composer(thandi.page, 'Kagiso').fill('Hi Kagiso, I live with SYNTH-HEALTH-marker too');
+  await thandi.page.getByRole('button', { name: 'Send' }).click();
+  await expect(
+    thandi.page.getByRole('log').getByText('Hi Kagiso, I live with SYNTH-HEALTH-marker too'),
+  ).toBeVisible();
+
+  // Kagiso's open chat is nudged over the socket and shows the message.
+  await expect(
+    kagiso.page.getByRole('log').getByText('Hi Kagiso, I live with SYNTH-HEALTH-marker too'),
+  ).toBeVisible();
+  await composer(kagiso.page, 'Thandi').fill('Hi Thandi!');
+  await composer(kagiso.page, 'Thandi').press('Enter');
+  await expect(thandi.page.getByRole('log').getByText('Hi Thandi!')).toBeVisible();
+  await expectAccessible(kagiso.page, 'conversation');
+
+  // The server saw keys and ciphertext only.
+  const sent = JSON.stringify([...thandi.calls, ...kagiso.calls].map((c) => c.variables));
+  expect(sent).not.toContain('SYNTH-HEALTH-marker');
+  expect(sent).not.toContain('Hi Thandi!');
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
+test('shows a new message in the tab title without saying who or what', async ({ browser }) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await kagiso.page.goto('/matches');
+  await expect(kagiso.page.getByRole('link', { name: 'Message Thandi' })).toBeVisible();
+  await thandi.page.goto(`/chat/${MATCH}`);
+  await composer(thandi.page, 'Kagiso').fill('Are you free on Saturday?');
+  await thandi.page.getByRole('button', { name: 'Send' }).click();
+  await expect(kagiso.page).toHaveTitle('(1) New message');
+  await kagiso.page.getByRole('link', { name: 'Message Thandi' }).click();
+  await expect(kagiso.page.getByRole('log').getByText('Are you free on Saturday?')).toBeVisible();
+  await expect(kagiso.page).not.toHaveTitle(/New message/);
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
+test('says the chat is gone after an unmatch, and asks before sign-out deletes history', async ({
+  browser,
+}) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  relay.matched = false;
+  await thandi.page.goto(`/chat/${MATCH}`);
+  await expect(thandi.page.getByText('This chat is no longer available.')).toBeVisible();
+
+  await thandi.page.goto('/profile');
+  await thandi.page.getByRole('button', { name: 'Sign out' }).click();
+  const dialog = thandi.page.getByRole('dialog');
+  await expect(dialog).toContainText(
+    "Signing out removes your messages from this browser. They can't be brought back. Sign out anyway?",
+  );
+  await expectAccessible(thandi.page, 'sign-out confirmation');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await thandi.context.close();
+});
+
+test('says chat is unavailable when the encryption module cannot load', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/chat-crypto/chronos_chat_crypto.js', (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await mockGraphQL(page, {
+    Account: () => ({ account: { id: THANDI.id, status: 'ACTIVE' } }),
+    Matches: () => ({
+      matches: {
+        edges: [
+          {
+            node: {
+              id: MATCH,
+              matchedAt: '2026-11-30T10:00:00.000Z',
+              profile: { id: KAGISO.id, displayName: 'Kagiso', age: 30, photos: [] },
+            },
+          },
+        ],
+        pageInfo: { endCursor: null, hasNextPage: false },
+      },
+    }),
+  });
+  await page.goto(`/chat/${MATCH}`);
+  await expect(
+    page.getByText("Chat isn't available right now. Try again in a moment."),
+  ).toBeVisible();
+});

@@ -449,6 +449,18 @@ export class ChatEngine {
     });
   }
 
+  /** "Try again" on a message that wasn't sent: removes it and sends its text as a new message. */
+  async retry(matchId: string, itemId: string): Promise<ChatItem> {
+    for (const key of await this.#vault.keys(`msg:${matchId}:`)) {
+      const item = await this.#vault.get<ChatItem>(key);
+      if (item?.kind === 'message' && item.id === itemId && item.status === 'failed') {
+        await this.#vault.delete(key);
+        return this.send(matchId, item.body);
+      }
+    }
+    throw new RangeError('no such failed message');
+  }
+
   // ---- history ---------------------------------------------------------------------------------
 
   /** A chat's history, oldest first. */

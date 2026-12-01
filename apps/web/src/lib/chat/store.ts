@@ -40,7 +40,12 @@ export class MemoryStore implements KeyValueStore {
   }
 }
 
-const DB_NAME = 'chronos-chat';
+/**
+ * One database per account on this browser, so a different member signing in here never opens
+ * someone else's chat (approved 2026-12-01: idle sign-out and quick exit keep it; only Sign out
+ * deletes it).
+ */
+const dbName = (accountId: string) => `chronos-chat-v1-${accountId}`;
 const STORE = 'kv';
 
 const request = <T>(req: IDBRequest<T>): Promise<T> =>
@@ -57,9 +62,9 @@ const request = <T>(req: IDBRequest<T>): Promise<T> =>
 export class IndexedDbStore implements KeyValueStore {
   readonly #db: Promise<IDBDatabase>;
 
-  constructor(factory: IDBFactory = indexedDB) {
+  constructor(accountId: string, factory: IDBFactory = indexedDB) {
     this.#db = new Promise((resolve, reject) => {
-      const open = factory.open(DB_NAME, 1);
+      const open = factory.open(dbName(accountId), 1);
       open.onupgradeneeded = () => {
         open.result.createObjectStore(STORE);
       };
@@ -95,10 +100,13 @@ export class IndexedDbStore implements KeyValueStore {
   }
 }
 
-/** Deletes the whole chat database (sign-out): nothing is left to recover. */
-export function deleteChatDatabase(factory: IDBFactory = indexedDB): Promise<void> {
+/** Deletes the member's whole chat database (Sign out): nothing is left to recover. */
+export function deleteChatDatabase(
+  accountId: string,
+  factory: IDBFactory = indexedDB,
+): Promise<void> {
   return new Promise((resolve, reject) => {
-    const req = factory.deleteDatabase(DB_NAME);
+    const req = factory.deleteDatabase(dbName(accountId));
     req.onsuccess = () => {
       resolve();
     };

@@ -18,7 +18,9 @@ export function buildCsp({ nonce, storage, development = false }: CspOptions): s
   const extra = storage ? ` ${storage}` : '';
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}`,
+    // 'wasm-unsafe-eval' lets the chat encryption module (WebAssembly, ADR-0028) compile. It allows
+    // WebAssembly only, not JavaScript eval.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${development ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     // The app and the media store only: no other site can be loaded as an image.
     `img-src 'self' data: blob:${extra}`,

@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "operations:gen": "node scripts/operations-gen.mjs",
     "legal:gen": "node scripts/legal-gen.mjs",
-    "test": "node scripts/operations-gen.mjs --check && node scripts/legal-gen.mjs --check && vitest run"
+    "test": "node scripts/operations-gen.mjs --check && node scripts/legal-gen.mjs --check && vitest run",
+    "chat-crypto:install": "node scripts/chat-crypto-install.mjs"
   },
   "dependencies": {
     "@apollo/client": "^3.13.4",

@@ -8,7 +8,9 @@ describe('buildCsp (ADR-0017, TASKS M1.9)', () => {
   const csp = buildCsp({ nonce: 'abc123', storage: 'https://media.example' });
 
   it('runs scripts only with this request’s nonce, never inline without one', () => {
-    expect(directive(csp, 'script-src')).toBe("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
+    expect(directive(csp, 'script-src')).toBe(
+      "script-src 'self' 'nonce-abc123' 'strict-dynamic' 'wasm-unsafe-eval'",
+    );
     expect(directive(csp, 'script-src')).not.toContain("'unsafe-inline'");
     expect(directive(csp, 'script-src')).not.toContain("'unsafe-eval'");
   });
