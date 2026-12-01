@@ -138,8 +138,8 @@ export const OPERATIONS = {
     "text": "query BlockedMembers {\n  blockedMembers {\n    accountId\n    displayName\n    blockedAt\n  }\n}"
   },
   "SetArea": {
-    "hash": "d0e6230d38f45e05df80385421f7eb8bd8fa7c5fc01bae635e592ee4188b35c5",
-    "text": "mutation SetArea($location: LocationInput!) {\n  updateProfile(input: {location: $location}) {\n    id\n    sharesDistance\n  }\n}"
+    "hash": "12b4fbf5ee0e48cc97bcdd45220ee2ff8c0bdcbf563fd620dd83d05d9e4e8c1e",
+    "text": "mutation SetArea($location: LocationInput!) {\n  updateProfile(input: { location: $location }) {\n    id\n    sharesDistance\n  }\n}"
   },
   "PublishChatKeys": {
     "hash": "28ad859325951ae0d3d9c5829a8199b200aa153e18309a5938542cdcbeda2b03",
@@ -176,6 +176,14 @@ export const OPERATIONS = {
   "HealthCard": {
     "hash": "506afe0a4f4a188e9632a088dd419036a25cc5d9e3dccafc99ddd72df8e6394e",
     "text": "query HealthCard($accountId: ID!) {\n  healthProfileOf(accountId: $accountId) {\n    conditions {\n      code\n      status\n    }\n    freeText\n    note\n    scope\n    leaseExpiresAt\n  }\n  conditionTaxonomy {\n    code\n    label\n  }\n}"
+  },
+  "ModerationKey": {
+    "hash": "1055f119dd9b210dab94ace824b7a4bfd88958b1ac5ed7beca35392dfdc764c7",
+    "text": "query ModerationKey {\n  moderationKey {\n    keyId\n    publicKey\n  }\n}"
+  },
+  "Report": {
+    "hash": "ce2d04bbf73a9ee99d422adf4b07f41bcaac31552ec343cafcab632ccf0d9ac6",
+    "text": "mutation Report($input: ReportInput!) {\n  report(input: $input) {\n    id\n    status\n    createdAt\n  }\n}"
   }
 } as const;
 

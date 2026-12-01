@@ -500,6 +500,11 @@ export class ChatEngine {
     throw new RangeError('no such failed message');
   }
 
+  /** The encryption module, for sealing report evidence (ADR-0031). */
+  get crypto(): ChatCrypto {
+    return this.#crypto;
+  }
+
   // ---- history ---------------------------------------------------------------------------------
 
   /** A chat's history, oldest first. */

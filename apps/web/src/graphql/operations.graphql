@@ -453,3 +453,20 @@ query HealthCard($accountId: ID!) {
     label
   }
 }
+
+# ---- Reports (ADR-0031). Evidence is sealed on the device; never plaintext. ----
+
+query ModerationKey {
+  moderationKey {
+    keyId
+    publicKey
+  }
+}
+
+mutation Report($input: ReportInput!) {
+  report(input: $input) {
+    id
+    status
+    createdAt
+  }
+}

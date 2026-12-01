@@ -13,6 +13,7 @@ interface WasmModule {
   ChatSession: { fromPickle(pickled: string, key: Uint8Array): ChatSession };
   preKeyIdentityKey(message: Uint8Array): string;
   verifySignature(signingKey: string, message: string, signature: string): boolean;
+  sealReportEvidence(publicKey: string, plaintext: Uint8Array, reportId: string): Uint8Array;
 }
 
 let loading: Promise<ChatCrypto> | undefined;
@@ -31,6 +32,8 @@ export function loadChatCrypto(): Promise<ChatCrypto> {
       preKeyIdentityKey: (message) => mod.preKeyIdentityKey(message),
       verifySignature: (signingKey, message, signature) =>
         mod.verifySignature(signingKey, message, signature),
+      sealReportEvidence: (publicKey, plaintext, reportId) =>
+        mod.sealReportEvidence(publicKey, plaintext, reportId),
     };
   })();
   loading.catch(() => {
