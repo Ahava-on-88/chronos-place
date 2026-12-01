@@ -271,6 +271,6 @@ describe('health card messages (M4.4)', () => {
       expect(
         decodePayload(new TextEncoder().encode(JSON.stringify({ ...base, ...extra }))),
       ).toBeUndefined();
-    expect(() => encodePayload({ ...base, ...{ note: 'x' } } as never)).toThrow();
+    expect(() => encodePayload({ ...base, ...{ note: 'x' } })).toThrow();
   });
 });

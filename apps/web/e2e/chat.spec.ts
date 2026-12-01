@@ -8,9 +8,13 @@ import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { expectAccessible } from './support/axe';
 import { gqlError, mockGraphQL, signedIn } from './support/graphql';
+import { solidPng, withTextChunk } from './support/png';
 
 const FAKE_CRYPTO = readFileSync(path.join(__dirname, 'support', 'fake-chat-crypto.js'), 'utf8');
 const MATCH = '22222222-2222-4222-8222-000000000001';
+/** The media store's origin in development (next.config.ts), allowed by the CSP. */
+const STORAGE = 'http://127.0.0.1:8333';
+const CORS = { 'access-control-allow-origin': '*' };
 const THANDI = { id: '33333333-3333-4333-8333-000000000001', name: 'Thandi' };
 const KAGISO = { id: '33333333-3333-4333-8333-000000000002', name: 'Kagiso' };
 
@@ -42,6 +46,8 @@ class Relay {
   /** accountId of the sharer -> scope, while the share lasts. */
   grants = new Map<string, string>();
   reports: Record<string, unknown>[] = [];
+  /** attachmentId -> the ciphertext the storage bucket holds (ADR-0032). */
+  files = new Map<string, { byteLength: number; bytes?: Buffer }>();
   #n = 0;
   next() {
     this.#n += 1;
@@ -69,7 +75,41 @@ async function member(browser: Browser, relay: Relay, me: typeof THANDI, other: 
       }
     });
   });
+  // The media bucket: PUT ciphertext of exactly the agreed length, GET it back.
+  await page.route(`${STORAGE}/chat-media/**`, async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+    const file = relay.files.get(id);
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
+      if (!file || body.length !== file.byteLength) return route.fulfill({ status: 403 });
+      file.bytes = body;
+      return route.fulfill({ status: 200, headers: CORS });
+    }
+    if (!file?.bytes) return route.fulfill({ status: 404, headers: CORS });
+    return route.fulfill({ status: 200, body: file.bytes, headers: CORS });
+  });
   const calls = await mockGraphQL(page, {
+    CreateChatAttachmentUpload: (v) => {
+      const attachmentId = `66666666-6666-4666-8666-${String(relay.next()).padStart(12, '0')}`;
+      relay.files.set(attachmentId, { byteLength: Number(v['byteLength']) });
+      return {
+        createChatAttachmentUpload: {
+          attachmentId,
+          uploadUrl: `${STORAGE}/chat-media/${attachmentId}`,
+          expiresAt: '2099-01-01T00:00:00.000Z',
+        },
+      };
+    },
+    ChatAttachmentLink: (v) => {
+      const id = String(v['attachmentId']);
+      if (!relay.files.get(id)?.bytes) return gqlError('NOT_FOUND', 'That file is not available.');
+      return {
+        chatAttachmentLink: {
+          url: `${STORAGE}/chat-media/${id}`,
+          expiresAt: '2099-01-01T00:00:00.000Z',
+        },
+      };
+    },
     Account: () => ({ account: { id: me.id, status: 'ACTIVE' } }),
     Matches: () => ({
       matches: {
@@ -409,6 +449,104 @@ test('reports a match with chosen messages sealed, and blocks them', async ({ br
   expect(sent).not.toContain('SYNTH-HEALTH-marker');
   expect(sent).not.toContain('SYNTH-NOTE-marker');
   expect(sent).not.toContain('R500');
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
+/**
+ * A microphone made from a tone, so a real MediaRecorder records real audio without a device.
+ * TEST ONLY; denied when `allow` is false, as when the member blocks the microphone.
+ */
+const fakeMicrophone = (allow: boolean) => {
+  navigator.mediaDevices.getUserMedia = () => {
+    if (!allow) return Promise.reject(new DOMException('denied', 'NotAllowedError'));
+    const audio = new AudioContext();
+    const tone = audio.createOscillator();
+    const out = audio.createMediaStreamDestination();
+    tone.connect(out);
+    tone.start();
+    return Promise.resolve(out.stream);
+  };
+};
+
+test('sends a photo without its metadata and a voice note, as ciphertext only', async ({
+  browser,
+}) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await thandi.page.addInitScript(fakeMicrophone, true);
+  await kagiso.page.addInitScript(fakeMicrophone, false);
+  await kagiso.page.goto(`/chat/${MATCH}`);
+  await thandi.page.goto(`/chat/${MATCH}`);
+  await expect(thandi.page.getByRole('button', { name: 'Add a photo' })).toBeEnabled();
+
+  // A PNG with a synthetic text chunk standing in for metadata: it must not survive re-saving.
+  const photo = withTextChunk(solidPng(40, [200, 80, 120]), 'SYNTH-METADATA-marker');
+  await thandi.page.locator('input[type="file"]').setInputFiles({
+    name: 'synthetic.png',
+    mimeType: 'image/png',
+    buffer: photo,
+  });
+  await expect(thandi.page.getByRole('img', { name: 'Your photo' })).toBeVisible();
+  await expectAccessible(thandi.page, 'photo preview');
+  await thandi.page.getByRole('button', { name: 'Send' }).first().click();
+  await expect(thandi.page.getByRole('log').getByRole('img', { name: 'Your photo' })).toBeVisible();
+  await expect(
+    kagiso.page.getByRole('log').getByRole('img', { name: 'Photo from Thandi' }),
+  ).toBeVisible();
+
+  // Voice: record, stop, check, send.
+  await thandi.page.getByRole('button', { name: 'Record a voice note' }).click();
+  await expect(thandi.page.getByText(/^Recording… 0:0\d$/)).toBeVisible();
+  await thandi.page.waitForTimeout(1200);
+  await thandi.page.getByRole('button', { name: 'Stop' }).click();
+  await expect(thandi.page.getByLabel(/^Your voice note, 0:0\d$/)).toBeVisible();
+  await thandi.page.getByRole('button', { name: 'Send' }).first().click();
+  await expect(
+    kagiso.page.getByRole('log').getByLabel(/^Voice note from Thandi, 0:0\d$/),
+  ).toBeVisible();
+  await expectAccessible(kagiso.page, 'photo and voice note');
+
+  // A blocked microphone says how to allow it.
+  await kagiso.page.getByRole('button', { name: 'Record a voice note' }).click();
+  await expect(
+    kagiso.page.getByText('Allow microphone access in your browser to record a voice note.'),
+  ).toBeVisible();
+
+  // The bucket holds ciphertext only: neither the picture nor its metadata, in any form.
+  const stored = [...relay.files.values()].map((f) => f.bytes ?? Buffer.alloc(0));
+  expect(stored).toHaveLength(2);
+  for (const bytes of stored) {
+    expect(bytes.includes('SYNTH-METADATA-marker')).toBe(false);
+    expect(bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(false);
+    expect(bytes.subarray(0, 2).equals(Buffer.from([0xff, 0xd8]))).toBe(false);
+  }
+  const sent = JSON.stringify([...thandi.calls, ...kagiso.calls].map((c) => c.variables));
+  expect(sent).not.toContain('SYNTH-METADATA-marker');
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
+test('says a photo is no longer available once the server deleted it', async ({ browser }) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await kagiso.page.goto('/matches');
+  await expect(kagiso.page.getByRole('link', { name: 'Message Thandi' })).toBeVisible();
+  await thandi.page.goto(`/chat/${MATCH}`);
+  await expect(thandi.page.getByRole('button', { name: 'Add a photo' })).toBeEnabled();
+  await thandi.page.locator('input[type="file"]').setInputFiles({
+    name: 'synthetic.png',
+    mimeType: 'image/png',
+    buffer: solidPng(8, [20, 120, 200]),
+  });
+  await expect(thandi.page.getByRole('img', { name: 'Your photo' })).toBeVisible();
+  await thandi.page.getByRole('button', { name: 'Send' }).first().click();
+  await expect(thandi.page.getByRole('log').getByRole('img', { name: 'Your photo' })).toBeVisible();
+  for (const file of relay.files.values()) delete file.bytes;
+  await kagiso.page.getByRole('link', { name: 'Message Thandi' }).click();
+  await expect(kagiso.page.getByText('This photo is no longer available.')).toBeVisible();
   await thandi.context.close();
   await kagiso.context.close();
 });

@@ -161,6 +161,14 @@ export const OPERATIONS = {
     "hash": "cf37391a65fac3eec05c12fca51f1a6a8de7a04ede040261d5975e224291d8d5",
     "text": "mutation AckChatEnvelopes($deviceId: ID!, $envelopeIds: [ID!]!) {\n  ackChatEnvelopes(deviceId: $deviceId, envelopeIds: $envelopeIds)\n}"
   },
+  "CreateChatAttachmentUpload": {
+    "hash": "0fe79831e06e2f01b492dbbe9e753a7592dd6dae68b632ab25c6dc47127605d6",
+    "text": "mutation CreateChatAttachmentUpload($matchId: ID!, $kind: ChatAttachmentKind!, $byteLength: Int!) {\n  createChatAttachmentUpload(\n    matchId: $matchId\n    kind: $kind\n    byteLength: $byteLength\n  ) {\n    attachmentId\n    uploadUrl\n    expiresAt\n  }\n}"
+  },
+  "ChatAttachmentLink": {
+    "hash": "609f857ba0dfc4a06ee54e92a7399c2ed3f881dd497d712f038be7f844a08606",
+    "text": "query ChatAttachmentLink($attachmentId: ID!) {\n  chatAttachmentLink(attachmentId: $attachmentId) {\n    url\n    expiresAt\n  }\n}"
+  },
   "ChatWaiting": {
     "hash": "5916bbd49325e941dcc6c0ec24ddf6db32c21343619ef01f2ef3431222960838",
     "text": "subscription ChatWaiting {\n  chatWaiting\n}"

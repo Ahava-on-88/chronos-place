@@ -13,6 +13,18 @@ const CLAIM = gql(OPERATIONS.ClaimChatKeys.text);
 const SEND = gql(OPERATIONS.SendChatEnvelope.text);
 const LIST = gql(OPERATIONS.ChatEnvelopes.text);
 const ACK = gql(OPERATIONS.AckChatEnvelopes.text);
+const UPLOAD = gql(OPERATIONS.CreateChatAttachmentUpload.text);
+const LINK = gql(OPERATIONS.ChatAttachmentLink.text);
+
+/**
+ * Storage links are fetched without cookies or a referrer: the bucket learns nothing but the
+ * ciphertext's length and the time.
+ */
+const STORAGE_INIT = {
+  credentials: 'omit',
+  referrerPolicy: 'no-referrer',
+  cache: 'no-store',
+} as const;
 
 /** The gateway's codes as the engine's errors; anything else is passed on as it is. */
 export function chatError(error: unknown): unknown {
@@ -65,5 +77,40 @@ export function graphqlChatApi(client: ApolloClient<object>): ChatApi {
     },
     ack: async (deviceId, envelopeIds) =>
       (await mutate<{ ackChatEnvelopes: number }>(ACK, { deviceId, envelopeIds })).ackChatEnvelopes,
+    createAttachmentUpload: async (matchId, kind, byteLength) =>
+      (
+        await mutate<{ createChatAttachmentUpload: { attachmentId: string; uploadUrl: string } }>(
+          UPLOAD,
+          { matchId, kind, byteLength },
+        )
+      ).createChatAttachmentUpload,
+    attachmentLink: async (attachmentId) => {
+      try {
+        const { data } = await client.query<{ chatAttachmentLink: { url: string } }>({
+          query: LINK,
+          variables: { attachmentId },
+          fetchPolicy: 'no-cache',
+        });
+        return data.chatAttachmentLink.url;
+      } catch (error) {
+        throw chatError(error);
+      }
+    },
+    upload: async (url, ciphertext) => {
+      const response = await fetch(url, {
+        ...STORAGE_INIT,
+        method: 'PUT',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: ciphertext,
+      });
+      if (!response.ok) throw new Error('upload failed');
+    },
+    download: async (url) => {
+      const response = await fetch(url, STORAGE_INIT);
+      // Deleted after the link was made: as good as gone.
+      if (response.status === 404) throw new ChatUnavailable();
+      if (!response.ok) throw new Error('download failed');
+      return new Uint8Array(await response.arrayBuffer());
+    },
   };
 }

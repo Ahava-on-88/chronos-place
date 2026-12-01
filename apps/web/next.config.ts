@@ -9,8 +9,10 @@ const GATEWAY_GRAPHQL = process.env['GATEWAY_URL'] ?? 'http://localhost:4000/gra
 export const CAMERA_ROUTE = '/verify';
 /** The only route that may ask for location, for "show my approximate distance" (ADR-0023). */
 export const LOCATION_ROUTE = '/onboarding';
-const PERMISSIONS = (camera: string, geolocation = '()') =>
-  `camera=${camera}, microphone=(), geolocation=${geolocation}`;
+/** The only route that may ask for the microphone, for voice notes in a chat (ADR-0032). */
+export const CHAT_ROUTE = '/chat/:matchId';
+const PERMISSIONS = (camera: string, geolocation = '()', microphone = '()') =>
+  `camera=${camera}, microphone=${microphone}, geolocation=${geolocation}`;
 
 /**
  * Where photo uploads go and photos are served from (ADR-0024): the browser PUTs to a signed
@@ -61,6 +63,10 @@ const config: NextConfig = {
         // Later entries override earlier ones for the same header: the camera opens here only.
         source: CAMERA_ROUTE,
         headers: [{ key: 'Permissions-Policy', value: PERMISSIONS('(self)') }],
+      },
+      {
+        source: CHAT_ROUTE,
+        headers: [{ key: 'Permissions-Policy', value: PERMISSIONS('()', '()', '(self)') }],
       },
       {
         source: LOCATION_ROUTE,

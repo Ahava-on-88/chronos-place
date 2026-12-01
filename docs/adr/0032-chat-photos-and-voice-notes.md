@@ -26,3 +26,6 @@ Status: Accepted (2026-12-01; the product owner approved the plan, the limits an
 - Files are kept no longer than the envelopes that point to them (30 days).
 - **Like messages, a received photo or voice note lives only in the browser that received it.** After 30 days, or once the match ends, the file can no longer be fetched, so the chat shows "no longer available".
 - The CSP gets `media-src 'self' blob:`, so decrypted voice notes can play.
+- The microphone is allowed on the chat page only (`Permissions-Policy: microphone=(self)` on `/chat/:matchId`; `microphone=()` everywhere else). It is asked for only when the member presses "Record a voice note" and released when recording stops.
+- Voice notes have no captions until on-device transcription arrives. The `jsx-a11y/media-has-caption` rule is turned off on the two voice-note players, with a reason, instead of adding an empty `<track>`. This is a known accessibility gap (WCAG 1.2.1) that transcription closes.
+- Photos and voice notes are previewed before sending. Only Send uploads anything.

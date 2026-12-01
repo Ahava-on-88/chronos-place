@@ -63,6 +63,22 @@ export const CHAT_COPY = {
   sendReport: 'Send report',
   reportDone:
     "Thanks for telling us. Our safety team will look at this. If you're in danger, contact the police on 10111.",
+  // Photos and voice notes (M4.3 media, ADR-0032), approved 2026-12-01.
+  addPhoto: 'Add a photo',
+  recordVoice: 'Record a voice note',
+  recording: (clock: string) => `Recording… ${clock}`,
+  stop: 'Stop',
+  discard: 'Discard',
+  photoFrom: (name: string) => `Photo from ${name}`,
+  yourPhoto: 'Your photo',
+  voiceFrom: (name: string, clock: string) => `Voice note from ${name}, ${clock}`,
+  yourVoice: (clock: string) => `Your voice note, ${clock}`,
+  photoTooBig: 'Photos can be up to 10 MB.',
+  microphoneBlocked: 'Allow microphone access in your browser to record a voice note.',
+  photoFailed: "This photo couldn't be loaded.",
+  voiceFailed: "This voice note couldn't be loaded.",
+  photoGone: 'This photo is no longer available.',
+  voiceGone: 'This voice note is no longer available.',
   /** The tab title while messages are waiting: a count only, never who or what. */
   title: (count: number, base: string) => (count > 0 ? `(${String(count)}) New message` : base),
 } as const;
