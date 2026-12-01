@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { CHAT_LIMITS } from '@chronos/contracts/chat';
+import { CHAT_LIMITS, REPORT_LIMITS } from '@chronos/contracts/chat';
 import { GraphQLError } from 'graphql';
 import type { Redis } from 'ioredis';
 
@@ -21,6 +21,8 @@ export const RATE_LIMITS = {
   healthWritesPerAccount: { limit: 60, windowSeconds: 60 * 60 },
   /** Chat messages sent by a member (approved 2026-11-29, ADR-0029 h). */
   chatSendsPerAccount: { limit: CHAT_LIMITS.sendsPerMinute, windowSeconds: 60 },
+  /** Reports made by a member (approved 2026-12-01, ADR-0031 f). */
+  reportsPerAccount: { limit: REPORT_LIMITS.perHour, windowSeconds: 60 * 60 },
 } as const;
 
 export interface RateLimitStore {
@@ -133,6 +135,17 @@ export class RateLimiter {
     const { count, resetSeconds } = await this.#store.hit(`chat-send:${accountId}`, windowSeconds);
     if (count > limit) {
       throw new GraphQLError("You're sending messages very quickly. Please wait a moment.", {
+        extensions: { code: 'RATE_LIMITED', retryAfterSeconds: resetSeconds },
+      });
+    }
+  }
+
+  /** Counts one report by the member; refuses past 10 an hour (ADR-0031 f). */
+  async checkReport(accountId: string): Promise<void> {
+    const { limit, windowSeconds } = RATE_LIMITS.reportsPerAccount;
+    const { count, resetSeconds } = await this.#store.hit(`report:${accountId}`, windowSeconds);
+    if (count > limit) {
+      throw new GraphQLError("You've sent a lot of reports recently. Try again later.", {
         extensions: { code: 'RATE_LIMITED', retryAfterSeconds: resetSeconds },
       });
     }
