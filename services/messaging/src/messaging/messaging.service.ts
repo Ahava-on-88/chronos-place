@@ -20,7 +20,9 @@ export type Refusal =
   /** The device named is not the current one: claim keys again or republish. */
   | 'device_changed'
   /** Matching could not say; we refuse rather than allow (ADR-0029 d). */
-  | 'unavailable';
+  | 'unavailable'
+  /** An attachment over its kind's limit (ADR-0032 f). */
+  | 'too_large';
 
 export class Refused extends Error {
   readonly reason: Refusal;
