@@ -1,5 +1,5 @@
-import { CHAT_LIMITS } from '@chronos/contracts/chat';
-import { EnvelopeKind } from '@chronos/contracts/messaging';
+import { ATTACHMENT_LIMITS, CHAT_LIMITS } from '@chronos/contracts/chat';
+import { AttachmentKind, EnvelopeKind } from '@chronos/contracts/messaging';
 import { status } from '@grpc/grpc-js';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
@@ -72,6 +72,12 @@ const inputs = {
     first: z.number().int().min(1).max(CHAT_LIMITS.maxPageSize).nullish(),
     after: z.string().max(200).nullish(),
   }),
+  upload: z.object({
+    matchId: z.uuid(),
+    kind: z.enum(['PHOTO', 'VOICE']),
+    byteLength: z.number().int().min(1).max(ATTACHMENT_LIMITS.maxPhotoBytes),
+  }),
+  attachment: z.object({ attachmentId: z.uuid() }),
   ack: z.object({
     deviceId: z.uuid(),
     envelopeIds: z.array(z.uuid()).max(CHAT_LIMITS.maxAckIds),
@@ -138,6 +144,17 @@ export function chatResolvers(deps: ChatResolverDeps): ResolverMap {
 
   return {
     Query: {
+      chatAttachmentLink: async (_parent, args, ctx) => {
+        const accountId = viewerOf(ctx);
+        noStore(ctx);
+        const { attachmentId } = parse(inputs.attachment, args);
+        const link = await call<{ downloadUrl: string; expiresAt: Date | WireTimestamp }>(
+          'getAttachmentLink',
+          { accountId, attachmentId },
+        );
+        return { url: link.downloadUrl, expiresAt: toDate(link.expiresAt) };
+      },
+
       chatEnvelopes: async (_parent, args, ctx) => {
         const accountId = viewerOf(ctx);
         noStore(ctx);
@@ -231,6 +248,33 @@ export function chatResolvers(deps: ChatResolverDeps): ResolverMap {
           },
         );
         return { id: sent.envelopeId, sentAt: toDate(sent.sentAt) };
+      },
+
+      createChatAttachmentUpload: async (_parent, args, ctx) => {
+        const accountId = viewerOf(ctx);
+        noStore(ctx);
+        const input = parse(inputs.upload, args);
+        // An upload is a send: it counts toward the 30 a minute (ADR-0032 f).
+        await deps.rateLimiter.checkChatSend(accountId);
+        const other = await otherIn(accountId, input.matchId);
+        const upload = await call<{
+          attachmentId: string;
+          uploadUrl: string;
+          expiresAt: Date | WireTimestamp;
+        }>('createAttachmentUpload', {
+          accountId,
+          otherAccountId: other,
+          kind:
+            input.kind === 'PHOTO'
+              ? AttachmentKind.ATTACHMENT_KIND_PHOTO
+              : AttachmentKind.ATTACHMENT_KIND_VOICE,
+          byteLength: input.byteLength,
+        });
+        return {
+          attachmentId: upload.attachmentId,
+          uploadUrl: upload.uploadUrl,
+          expiresAt: toDate(upload.expiresAt),
+        };
       },
 
       ackChatEnvelopes: async (_parent, args, ctx) => {

@@ -3,6 +3,7 @@ import {
   GraphQLError,
   type ASTVisitor,
   type FragmentDefinitionNode,
+  type GraphQLDefaultInput,
   Kind,
   type SelectionSetNode,
   type ValidationContext,
@@ -82,11 +83,19 @@ export function depthLimit(maxDepth: number) {
  * Paginated fields (those with a `first` argument) multiply their children's cost by the page size
  * asked for, or the schema's default. Other lists are small and bounded by the data model.
  */
+/** An argument's schema default (graphql 17: a runtime value, or a literal from SDL). */
+function schemaDefault(value: GraphQLDefaultInput | undefined): number | undefined {
+  if (!value) return undefined;
+  if (value.literal)
+    return value.literal.kind === Kind.INT ? Number(value.literal.value) : undefined;
+  return typeof value.value === 'number' ? value.value : undefined;
+}
+
 const paginationEstimator: ComplexityEstimator = ({ args, childComplexity, field }) => {
   const firstArg = field.args.find((a) => a.name === 'first');
   if (!firstArg) return undefined;
   const first =
-    typeof args['first'] === 'number' ? args['first'] : Number(firstArg.defaultValue ?? 20);
+    typeof args['first'] === 'number' ? args['first'] : (schemaDefault(firstArg.default) ?? 20);
   return 1 + childComplexity * Math.max(1, first);
 };
 
