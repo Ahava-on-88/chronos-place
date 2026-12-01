@@ -426,3 +426,30 @@ mutation AckChatEnvelopes($deviceId: ID!, $envelopeIds: [ID!]!) {
 subscription ChatWaiting {
   chatWaiting
 }
+
+# ---- Health card in chat (M4.4). Read only through the Disclosure Service; never cached. ----
+
+mutation ShareHealthCard($matchId: ID!, $scope: GrantScope!) {
+  shareHealthCard(matchId: $matchId, scope: $scope)
+}
+
+mutation RevokeHealthShare($accountId: ID!) {
+  revokeHealthShare(accountId: $accountId)
+}
+
+query HealthCard($accountId: ID!) {
+  healthProfileOf(accountId: $accountId) {
+    conditions {
+      code
+      status
+    }
+    freeText
+    note
+    scope
+    leaseExpiresAt
+  }
+  conditionTaxonomy {
+    code
+    label
+  }
+}

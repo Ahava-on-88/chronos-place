@@ -103,7 +103,7 @@ Tasks marked **[approval]** touch auth, crypto, the restricted zone, schemas or 
 - M4.1 Spike: libsignal in the browser (self-built WebAssembly with audit, or chat held until native) and on React Native → ADR (ADR-0017 open question)
 - M4.2 Key directory and envelope relay service
 - M4.3 Web chat (text, photos, voice notes with transcription)
-- M4.4 Disclosure card flow
+- M4.4 Disclosure card flow. **Done 2026-12-01: ADR-0030 i.**
 - M4.5 Report with forwarded decrypted messages
 
 ## M5 — Trust, safety and admin (outline)

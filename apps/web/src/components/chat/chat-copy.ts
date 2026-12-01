@@ -27,6 +27,23 @@ export const CHAT_COPY = {
   signOutConfirm:
     "Signing out removes your messages from this browser. They can't be brought back. Sign out anyway?",
   cancel: 'Cancel',
+  // Health card in chat (M4.4), approved 2026-12-01. The chat line is a pointer; the card is read
+  // through the Disclosure Service.
+  shareCard: 'Share my health card',
+  shareConfirm: (name: string) =>
+    `Share your health card with ${name}? You can stop sharing at any time.`,
+  scopeFull: 'Everything on my health card',
+  scopeConditions: 'Only my conditions',
+  share: 'Share',
+  youShared: (name: string) => `You shared your health card with ${name}.`,
+  theyShared: (name: string) => `${name} shared their health card with you.`,
+  viewCard: 'View health card',
+  theyStopped: (name: string) => `${name} stopped sharing their health card.`,
+  cardUnavailable: "This health card isn't available.",
+  stopSharing: 'Stop sharing',
+  stopConfirm: (name: string) =>
+    `Stop sharing your health card with ${name}? They won't be able to see it any more.`,
+  close: 'Close',
   /** The tab title while messages are waiting: a count only, never who or what. */
   title: (count: number, base: string) => (count > 0 ? `(${String(count)}) New message` : base),
 } as const;

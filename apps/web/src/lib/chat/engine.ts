@@ -14,7 +14,7 @@ import {
   OLM_MESSAGE,
   OLM_PRE_KEY,
 } from './crypto-port';
-import { decodePayload, encodePayload, MAX_TEXT_LENGTH } from './message';
+import { decodePayload, encodePayload, MAX_TEXT_LENGTH, type Payload } from './message';
 import type { ChatVault } from './vault';
 
 /** One-time keys kept on the server: top up below the low mark, back to the target. */
@@ -29,6 +29,15 @@ export type ChatItem =
       id: string;
       from: 'me' | 'them';
       body: string;
+      sentAt: string;
+      status: 'sending' | 'sent' | 'failed' | 'received';
+    }
+  /** A health card shared or no longer shared (M4.4): a pointer, never health information. */
+  | {
+      kind: 'card';
+      id: string;
+      from: 'me' | 'them';
+      shared: boolean;
       sentAt: string;
       status: 'sending' | 'sent' | 'failed' | 'received';
     }
@@ -252,20 +261,37 @@ export class ChatEngine {
     const text = body.trim();
     if (text.length === 0 || text.length > MAX_TEXT_LENGTH)
       return Promise.reject(new RangeError('message length'));
+    return this.#deliver(
+      matchId,
+      (id, sentAt) => ({ kind: 'message', id, from: 'me', body: text, sentAt, status: 'sending' }),
+      (id, sentAt) => ({ v: 1, type: 'text', id, body: text, sentAt }),
+    );
+  }
+
+  /**
+   * Tells the match the member shared, or stopped sharing, their health card (M4.4). Call after
+   * the Disclosure Service has granted or revoked: this message is only a pointer.
+   */
+  sendCard(matchId: string, shared: boolean): Promise<ChatItem> {
+    return this.#deliver(
+      matchId,
+      (id, sentAt) => ({ kind: 'card', id, from: 'me', shared, sentAt, status: 'sending' }),
+      (id, sentAt) => ({ v: 1, type: shared ? 'card-shared' : 'card-stopped', id, sentAt }),
+    );
+  }
+
+  #deliver(
+    matchId: string,
+    itemFor: (id: string, sentAt: string) => Extract<ChatItem, { kind: 'message' | 'card' }>,
+    payloadFor: (id: string, sentAt: string) => Payload,
+  ): Promise<ChatItem> {
     return this.#lock(async () => {
       const { account, record } = await this.#loadAccount();
       const deviceId = record.deviceId ?? (await this.#publish(account, record));
       const id = this.#newId();
       const sentAt = this.#now().toISOString();
       const key = messageKey(matchId, sentAt, id);
-      const item: ChatItem = {
-        kind: 'message',
-        id,
-        from: 'me',
-        body: text,
-        sentAt,
-        status: 'sending',
-      };
+      const item = itemFor(id, sentAt);
       await this.#vault.put(key, item);
       const pickleKey = await this.#vault.pickleKey();
       let serverSentAt: string | undefined;
@@ -279,9 +305,7 @@ export class ChatEngine {
           } else {
             ({ session, peer } = await this.#startSession(account, matchId, peer));
           }
-          const encrypted = session.encrypt(
-            encodePayload({ v: 1, type: 'text', id, body: text, sentAt }),
-          );
+          const encrypted = session.encrypt(encodePayload(payloadFor(id, sentAt)));
           // The ratchet moved: keep its new state before anything goes over the network.
           peer.sessions = [
             session.pickle(pickleKey),
@@ -406,14 +430,25 @@ export class ChatEngine {
     // The same message twice (an ack that didn't reach the server) is kept once.
     if (await this.#vault.get(`seen:${payload.id}`)) return;
     await this.#vault.put(`seen:${payload.id}`, true);
-    await this.#vault.put(messageKey(envelope.matchId, envelope.sentAt, payload.id), {
-      kind: 'message',
-      id: payload.id,
-      from: 'them',
-      body: payload.body,
-      sentAt: envelope.sentAt,
-      status: 'received',
-    } satisfies ChatItem);
+    const received: ChatItem =
+      payload.type === 'text'
+        ? {
+            kind: 'message',
+            id: payload.id,
+            from: 'them',
+            body: payload.body,
+            sentAt: envelope.sentAt,
+            status: 'received',
+          }
+        : {
+            kind: 'card',
+            id: payload.id,
+            from: 'them',
+            shared: payload.type === 'card-shared',
+            sentAt: envelope.sentAt,
+            status: 'received',
+          };
+    await this.#vault.put(messageKey(envelope.matchId, envelope.sentAt, payload.id), received);
   }
 
   /** Fetches, decrypts, stores and acknowledges everything waiting. Returns the matches changed. */
@@ -456,6 +491,10 @@ export class ChatEngine {
       if (item?.kind === 'message' && item.id === itemId && item.status === 'failed') {
         await this.#vault.delete(key);
         return this.send(matchId, item.body);
+      }
+      if (item?.kind === 'card' && item.id === itemId && item.status === 'failed') {
+        await this.#vault.delete(key);
+        return this.sendCard(matchId, item.shared);
       }
     }
     throw new RangeError('no such failed message');

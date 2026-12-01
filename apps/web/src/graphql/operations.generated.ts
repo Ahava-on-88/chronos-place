@@ -164,6 +164,18 @@ export const OPERATIONS = {
   "ChatWaiting": {
     "hash": "5916bbd49325e941dcc6c0ec24ddf6db32c21343619ef01f2ef3431222960838",
     "text": "subscription ChatWaiting {\n  chatWaiting\n}"
+  },
+  "ShareHealthCard": {
+    "hash": "82f45c266422744d6057d785c1617fc4e2827bb8542114c063c97a766445f8a8",
+    "text": "mutation ShareHealthCard($matchId: ID!, $scope: GrantScope!) {\n  shareHealthCard(matchId: $matchId, scope: $scope)\n}"
+  },
+  "RevokeHealthShare": {
+    "hash": "b885961923066e4d3bbb66fb9e976127e8c51eb501903d11611998d6ab8e6a92",
+    "text": "mutation RevokeHealthShare($accountId: ID!) {\n  revokeHealthShare(accountId: $accountId)\n}"
+  },
+  "HealthCard": {
+    "hash": "506afe0a4f4a188e9632a088dd419036a25cc5d9e3dccafc99ddd72df8e6394e",
+    "text": "query HealthCard($accountId: ID!) {\n  healthProfileOf(accountId: $accountId) {\n    conditions {\n      code\n      status\n    }\n    freeText\n    note\n    scope\n    leaseExpiresAt\n  }\n  conditionTaxonomy {\n    code\n    label\n  }\n}"
   }
 } as const;
 

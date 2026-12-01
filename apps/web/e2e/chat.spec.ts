@@ -39,6 +39,8 @@ class Relay {
   envelopes: Envelope[] = [];
   nudges = new Map<string, () => void>();
   matched = true;
+  /** accountId of the sharer -> scope, while the share lasts. */
+  grants = new Map<string, string>();
   #n = 0;
   next() {
     this.#n += 1;
@@ -171,6 +173,30 @@ async function member(browser: Browser, relay: Relay, me: typeof THANDI, other: 
       return { ackChatEnvelopes: before - relay.envelopes.length };
     },
     SignOut: () => ({ signOut: true }),
+    ShareHealthCard: (v) => {
+      relay.grants.set(me.id, String(v['scope']));
+      return { shareHealthCard: true };
+    },
+    RevokeHealthShare: () => {
+      relay.grants.delete(me.id);
+      return { revokeHealthShare: true };
+    },
+    // What the Disclosure Service would show: the other member's card, only while shared.
+    HealthCard: () => {
+      const scope = relay.grants.get(other.id);
+      return {
+        healthProfileOf: scope
+          ? {
+              conditions: [{ code: 'asthma', status: 'LIVING_WITH' }],
+              freeText: scope === 'FULL' ? 'Synthetic words.' : null,
+              note: null,
+              scope,
+              leaseExpiresAt: '2099-01-01T00:00:00.000Z',
+            }
+          : null,
+        conditionTaxonomy: [{ code: 'asthma', label: 'Asthma' }],
+      };
+    },
   });
   return { page, context, calls };
 }
@@ -282,4 +308,50 @@ test('says chat is unavailable when the encryption module cannot load', async ({
   await expect(
     page.getByText("Chat isn't available right now. Try again in a moment."),
   ).toBeVisible();
+});
+
+test('shares a health card in the chat, as a pointer, and stops sharing', async ({ browser }) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await kagiso.page.goto(`/chat/${MATCH}`);
+  await thandi.page.goto(`/chat/${MATCH}`);
+
+  await thandi.page.getByRole('button', { name: 'Share my health card' }).click();
+  const dialog = thandi.page.getByRole('dialog');
+  await expect(dialog).toContainText(
+    'Share your health card with Kagiso? You can stop sharing at any time.',
+  );
+  await expect(dialog.getByRole('radio', { name: 'Only my conditions' })).toBeChecked();
+  await dialog.getByRole('radio', { name: 'Everything on my health card' }).check();
+  await expectAccessible(thandi.page, 'share health card');
+  await dialog.getByRole('button', { name: 'Share', exact: true }).click();
+  await expect(thandi.page.getByText('You shared your health card with Kagiso.')).toBeVisible();
+  expect(relay.grants.get(THANDI.id)).toBe('FULL');
+
+  await expect(kagiso.page.getByText('Thandi shared their health card with you.')).toBeVisible();
+  await kagiso.page.getByRole('button', { name: 'View health card' }).click();
+  const card = kagiso.page.getByRole('dialog', { name: 'View health card' });
+  await expect(card).toContainText('Asthma: Living with');
+  await expect(card).toContainText('Synthetic words.');
+  await expectAccessible(kagiso.page, 'health card');
+  await card.getByRole('button', { name: 'Close' }).click();
+
+  await thandi.page.getByRole('button', { name: 'Stop sharing' }).click();
+  await expect(thandi.page.getByRole('dialog')).toContainText(
+    "Stop sharing your health card with Kagiso? They won't be able to see it any more.",
+  );
+  await thandi.page.getByRole('dialog').getByRole('button', { name: 'Stop sharing' }).click();
+  await expect(kagiso.page.getByText('Thandi stopped sharing their health card.')).toBeVisible();
+  await expect(kagiso.page.getByRole('button', { name: 'View health card' })).toHaveCount(0);
+  await expect(thandi.page.getByRole('button', { name: 'Share my health card' })).toBeVisible();
+
+  // The chat messages were pointers: the condition never went through the relay.
+  const sent = JSON.stringify(
+    [...thandi.calls, ...kagiso.calls].filter((c) => c.operationName === 'SendChatEnvelope'),
+  );
+  expect(sent).not.toContain('asthma');
+  expect(sent).not.toContain('Asthma');
+  await thandi.context.close();
+  await kagiso.context.close();
 });
