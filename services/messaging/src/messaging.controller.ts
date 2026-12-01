@@ -1,5 +1,5 @@
 import { CHAT_LIMITS } from '@chronos/contracts/chat';
-import { EnvelopeKind as WireKind } from '@chronos/contracts/messaging';
+import { AttachmentKind, EnvelopeKind as WireKind } from '@chronos/contracts/messaging';
 import { DomainError } from '@chronos/service-kit';
 import { Controller, Inject } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
@@ -19,6 +19,7 @@ const REFUSALS: Record<Refusal, [DomainError['code'], string]> = {
   unavailable: ['unavailable', 'Chat is unavailable. Try again shortly.'],
   fallback_required: ['invalid_argument', INVALID],
   pool_full: ['invalid_argument', INVALID],
+  too_large: ['invalid_argument', INVALID],
 };
 
 /** vodozemac's unpadded base64 (ADR-0028). Keys are 32 bytes, signatures 64. */
@@ -68,6 +69,22 @@ const schemas = {
     .refine(
       (v) => v.ciphertext.length > 0 && v.ciphertext.length <= CHAT_LIMITS.maxCiphertextBytes,
     ),
+  upload: z
+    .object({
+      accountId: z.uuid(),
+      otherAccountId: z.uuid(),
+      kind: z.union([
+        z.literal(AttachmentKind.ATTACHMENT_KIND_PHOTO),
+        z.literal(AttachmentKind.ATTACHMENT_KIND_VOICE),
+      ]),
+      // uint64 arrives as a number, a string or a Long object, depending on the loader options.
+      byteLength: z
+        .unknown()
+        .transform((v) => Number(String(v)))
+        .pipe(z.number().int().min(0).max(1e9)),
+    })
+    .refine((v) => v.accountId !== v.otherAccountId),
+  link: z.object({ accountId: z.uuid(), attachmentId: z.uuid() }),
   list: z.object({
     accountId: z.uuid(),
     deviceId: z.uuid(),
@@ -188,5 +205,27 @@ export class MessagingController {
   async ackEnvelopes(request: unknown): Promise<object> {
     const r = parse(schemas.ack, request);
     return { deleted: await this.#runtime.service.ack(r.accountId, r.deviceId, r.envelopeIds) };
+  }
+
+  @GrpcMethod(SERVICE, 'CreateAttachmentUpload')
+  async createAttachmentUpload(request: unknown): Promise<object> {
+    const r = parse(schemas.upload, request);
+    const kind = r.kind === AttachmentKind.ATTACHMENT_KIND_PHOTO ? 'photo' : 'voice';
+    const upload = await refusing(
+      this.#runtime.attachments.createUpload({
+        accountId: r.accountId,
+        otherAccountId: r.otherAccountId,
+        kind,
+        byteLength: r.byteLength,
+      }),
+    );
+    return { attachmentId: upload.id, uploadUrl: upload.uploadUrl, expiresAt: upload.expiresAt };
+  }
+
+  @GrpcMethod(SERVICE, 'GetAttachmentLink')
+  async getAttachmentLink(request: unknown): Promise<object> {
+    const r = parse(schemas.link, request);
+    const link = await refusing(this.#runtime.attachments.link(r.accountId, r.attachmentId));
+    return { downloadUrl: link.url, expiresAt: link.expiresAt };
   }
 }

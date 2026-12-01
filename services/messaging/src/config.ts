@@ -1,4 +1,4 @@
-import { hostList, postgresUrl, redisUrl } from '@chronos/config';
+import { hostList, httpUrl, postgresUrl, redisUrl, secret } from '@chronos/config';
 import { z } from 'zod';
 
 /** The messaging service's own settings, merged with the kit's. */
@@ -19,4 +19,16 @@ export const messagingConfig = {
    * apps only see new messages when they next fetch.
    */
   REDIS_URL: redisUrl.optional(),
+  /**
+   * The private bucket for encrypted chat photos and voice notes (ADR-0032). Unset in development
+   * keeps them in memory; required elsewhere.
+   */
+  CHAT_MEDIA_BUCKET: z.string().min(3).optional(),
+  /** SeaweedFS locally (http://127.0.0.1:8333); unset in AWS. */
+  S3_ENDPOINT: httpUrl.optional(),
+  /** Where browsers reach storage, when it differs from S3_ENDPOINT (signs the links). */
+  S3_PUBLIC_ENDPOINT: httpUrl.optional(),
+  /** Static S3 credentials for SeaweedFS. Unset in AWS, which uses the service's role. */
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: secret(16).optional(),
 };
