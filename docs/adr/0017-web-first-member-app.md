@@ -50,7 +50,7 @@ These rules apply to every screen and API call in `apps/web`.
 **Camera.** `Permissions-Policy` blocks the camera everywhere except `/verify`, the selfie check (M1.4, ADR-0022). Photo upload (M1.6) will open it for its own route only.
 
 ## Consequences and open questions
-- **End-to-end encrypted chat on the web (needs external input).** ADR-0003 relies on libsignal's Swift and Kotlin bindings and device keystores. libsignal has no supported browser build. The M4.1 spike must now cover the web: compiling libsignal to WebAssembly ourselves (with an audit), or holding chat until the native app ships. Browser key storage (non-extractable WebCrypto keys in IndexedDB) is weaker than a hardware keystore, and the spike must state that risk.
+- **End-to-end encrypted chat on the web (resolved 2026-11-29 by ADR-0028: vodozemac on every platform).** Original question: ADR-0003 relies on libsignal's Swift and Kotlin bindings and device keystores. libsignal has no supported browser build. The M4.1 spike must now cover the web: compiling libsignal to WebAssembly ourselves (with an audit), or holding chat until the native app ships. Browser key storage (non-extractable WebCrypto keys in IndexedDB) is weaker than a hardware keystore, and the spike must state that risk.
 - **Liveness vendor (M1.4).** The vendor's web SDK must pass rule 7 (no phoning home beyond the verification itself) before it is chosen.
 - **Store-only features** (OS-level app lock, alternate icons) are unavailable until the native app ships. The PRD privacy promises must be checked against the web controls above (**needs product and counsel review**).
 - Accessibility targets are unchanged: WCAG 2.2 AA, 44x44 px targets, button alternatives to swipes.
