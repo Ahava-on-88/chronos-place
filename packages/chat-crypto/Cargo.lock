@@ -133,6 +133,7 @@ dependencies = [
 name = "chronos-chat-crypto"
 version = "0.1.0"
 dependencies = [
+ "hpke",
  "thiserror",
  "vodozemac",
  "wasm-bindgen",

@@ -18,6 +18,9 @@ vodozemac = { version = "0.11.2", default-features = false, features = ["precomp
 thiserror = "2"
 
 wasm-bindgen = { version = "0.2.130", optional = true }
+# Moderation side only (ADR-0031 b): vodozemac's HPKE recipient can't load a stored key, so the
+# opener and the key generator use the same hpke crate vodozemac uses. Never in the web build.
+hpke = { version = "0.14.1", optional = true, default-features = false, features = ["alloc", "x25519", "chacha", "hkdfsha2", "getrandom"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # getrandom's browser backend; see .cargo/config.toml.
@@ -27,6 +30,13 @@ vodozemac = { version = "0.11.2", default-features = false, features = ["precomp
 # The JavaScript bindings (src/wasm.rs). Built for the web with `pnpm build:wasm`; also
 # compile-checked natively with `cargo clippy --features bindings`.
 bindings = ["dep:wasm-bindgen"]
+# Opening report evidence and making the moderation key (ADR-0031). Not for apps.
+moderation = ["dep:hpke"]
+
+[[bin]]
+name = "moderation-keygen"
+path = "src/bin/moderation_keygen.rs"
+required-features = ["moderation"]
 
 [profile.release]
 opt-level = "s"

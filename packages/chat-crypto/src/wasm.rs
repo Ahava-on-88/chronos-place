@@ -221,3 +221,14 @@ pub fn pre_key_identity_key(pre_key_message: &[u8]) -> Result<String, JsError> {
 pub fn verify_signature(signing_key: &str, message: &str, signature: &str) -> bool {
     core::verify_signature(signing_key, message, signature)
 }
+
+/// Seals a report's evidence bundle to the moderation key, bound to the report id (ADR-0031).
+#[wasm_bindgen(js_name = sealReportEvidence)]
+pub fn seal_report_evidence(
+    moderation_public_key: &str,
+    plaintext: &[u8],
+    report_id: &str,
+) -> Result<Vec<u8>, JsError> {
+    crate::evidence::seal_report_evidence(moderation_public_key, plaintext, report_id)
+        .map_err(js_error)
+}
