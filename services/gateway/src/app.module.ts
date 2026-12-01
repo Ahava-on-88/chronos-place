@@ -22,6 +22,9 @@ import { discoveryResolvers } from './graphql/discovery-resolvers.js';
 import { exportResolvers } from './graphql/export-resolvers.js';
 import { identityResolvers } from './graphql/identity-resolvers.js';
 import { matchingResolvers } from './graphql/matching-resolvers.js';
+import { chatResolvers } from './graphql/chat-resolvers.js';
+import { attachChatSocket } from './chat/chat-socket.js';
+import type { Server } from 'node:http';
 import { profileResolvers } from './graphql/profile-resolvers.js';
 import { type ResolverMap, rootResolvers } from './graphql/not-available.js';
 import { createGatewayRuntime, type GatewayConfig, type GatewayRuntime } from './runtime.js';
@@ -47,6 +50,7 @@ const defaultResolvers = (runtime: GatewayRuntime): ResolverMap =>
     healthResolvers(runtime),
     matchingResolvers(runtime),
     discoveryResolvers(runtime),
+    chatResolvers(runtime),
   );
 
 const SDL = readFileSync(schemaPath, 'utf8');
@@ -149,6 +153,7 @@ export function createAppModule(options: AppModuleOptions = {}): Type {
     readonly #adapter: HttpAdapterHost;
     readonly #config: GatewayConfig;
     readonly #logger: Logger;
+    #closeSocket: (() => Promise<void>) | undefined;
 
     constructor(
       @Inject(GATEWAY_RUNTIME) runtime: GatewayRuntime,
@@ -173,10 +178,27 @@ export function createAppModule(options: AppModuleOptions = {}): Type {
         trustedHops: this.#config.TRUSTED_PROXY_HOPS,
         logger: this.#logger,
       });
+      // The chat nudge socket (ADR-0029 g) shares the HTTP server, on its own path.
+      this.#closeSocket = attachChatSocket(this.#adapter.httpAdapter.getHttpServer() as Server, {
+        sdl: SDL,
+        hub: this.#runtime.nudges,
+        keys: this.#runtime.keys,
+        accountInfo: this.#runtime.accountInfo,
+        origins: this.#runtime.chatSocketOrigins,
+        cookieOptions: {
+          secure: this.#config.COOKIE_SECURE,
+          graphqlPath: this.#config.GRAPHQL_PUBLIC_PATH,
+        },
+        trustedHops: this.#config.TRUSTED_PROXY_HOPS,
+        persistedOperations: this.#runtime.persistedOperations,
+        enforcePersistedOperations: this.#runtime.enforcePersistedOperations,
+        logger: this.#logger,
+      });
     }
 
-    onModuleDestroy(): void {
-      this.#runtime.close();
+    async onModuleDestroy(): Promise<void> {
+      await this.#closeSocket?.();
+      await this.#runtime.close();
     }
   }
   return AppModule;
