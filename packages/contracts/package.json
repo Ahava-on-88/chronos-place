@@ -29,6 +29,10 @@
       "types": "./dist/gen/chronos/messaging/v1/messaging.d.ts",
       "default": "./dist/gen/chronos/messaging/v1/messaging.js"
     },
+    "./moderation": {
+      "types": "./dist/gen/chronos/moderation/v1/moderation.d.ts",
+      "default": "./dist/gen/chronos/moderation/v1/moderation.js"
+    },
     "./events": {
       "types": "./dist/src/events/index.d.ts",
       "default": "./dist/src/events/index.js"
