@@ -75,6 +75,9 @@ const config: NextConfig = {
   rewrites() {
     return Promise.resolve([
       { source: '/api/graphql', destination: GATEWAY_GRAPHQL },
+      // The chat nudge socket (ADR-0029 g). Next proxies the WebSocket upgrade with the cookie and
+      // Origin; CSP 'self' covers ws: and wss: on this host.
+      { source: '/api/graphql/ws', destination: `${GATEWAY_GRAPHQL}/ws` },
       {
         // Selfie captures (ADR-0022), on the same gateway as GraphQL.
         source: '/api/verification/capture',

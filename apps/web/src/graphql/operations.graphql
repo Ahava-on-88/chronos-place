@@ -364,3 +364,65 @@ mutation SetArea($location: LocationInput!) {
     sharesDistance
   }
 }
+
+# ---- Chat (ADR-0029). Public keys and ciphertext only; the server never sees message content. ----
+
+mutation PublishChatKeys($input: ChatKeysInput!) {
+  publishChatKeys(input: $input) {
+    deviceId
+    oneTimeKeyCount
+    replaced
+  }
+}
+
+mutation ClaimChatKeys($matchId: ID!) {
+  claimChatKeys(matchId: $matchId) {
+    deviceId
+    identityKey
+    signingKey
+    oneTimeKey {
+      keyId
+      publicKey
+      signature
+    }
+    fallbackKey {
+      keyId
+      publicKey
+      signature
+    }
+  }
+}
+
+mutation SendChatEnvelope($input: ChatEnvelopeInput!) {
+  sendChatEnvelope(input: $input) {
+    id
+    sentAt
+  }
+}
+
+query ChatEnvelopes($deviceId: ID!, $after: String) {
+  chatEnvelopes(deviceId: $deviceId, after: $after) {
+    edges {
+      node {
+        id
+        matchId
+        senderDeviceId
+        kind
+        ciphertext
+        sentAt
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}
+
+mutation AckChatEnvelopes($deviceId: ID!, $envelopeIds: [ID!]!) {
+  ackChatEnvelopes(deviceId: $deviceId, envelopeIds: $envelopeIds)
+}
+
+subscription ChatWaiting {
+  chatWaiting
+}
