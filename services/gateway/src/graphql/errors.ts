@@ -11,6 +11,8 @@ export const CLIENT_CODES = new Set([
   'VERIFICATION_REQUIRED',
   'PROFILE_REQUIRED',
   'NOT_FOUND',
+  /** Chat (ADR-0029): the device named is no longer current; claim keys or republish. */
+  'CHAT_DEVICE_CHANGED',
   'UNAVAILABLE',
   'REFRESH_IN_PROGRESS',
   // A newer save from another device (M2.8): reload and try again.
