@@ -22,6 +22,11 @@ updates:
       # Types must match the Node.js runtime major (.nvmrc), not the newest Node.
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
+  # The chat crypto crate (ADR-0028): vodozemac advisories must land quickly.
+  - package-ecosystem: cargo
+    directory: /packages/chat-crypto
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:
