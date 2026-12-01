@@ -385,3 +385,71 @@ describe('the chat socket', () => {
     expect(matching.calls).toEqual([]);
   });
 });
+
+describe('chat attachments (ADR-0032)', () => {
+  const UPLOAD = `mutation($m: ID!, $k: ChatAttachmentKind!, $n: Int!) { createChatAttachmentUpload(matchId: $m, kind: $k, byteLength: $n) { attachmentId uploadUrl expiresAt } }`;
+  const LINK = `query($a: ID!) { chatAttachmentLink(attachmentId: $a) { url expiresAt } }`;
+  const FILE = 'ffffffff-ffff-4fff-8fff-0000000000a1';
+
+  it('reserves an upload for the other member of the match, without caching', async () => {
+    const [me, them] = [member(), member()];
+    matching.handlers.set('getMatch', () => ({
+      match: { matchId: MATCH, otherAccountId: them, createdAt: AT, cursor: '' },
+    }));
+    messaging.handlers.set('createAttachmentUpload', () => ({
+      attachmentId: FILE,
+      uploadUrl: 'https://storage.test/put',
+      expiresAt: AT,
+    }));
+    const response = await gql(gateway.url, UPLOAD, {
+      ...(await as(me)),
+      variables: { m: MATCH, k: 'VOICE', n: 2048 },
+    });
+    expect(response.body.data).toEqual({
+      createChatAttachmentUpload: {
+        attachmentId: FILE,
+        uploadUrl: 'https://storage.test/put',
+        expiresAt: AT.toISOString(),
+      },
+    });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(calls('createAttachmentUpload')[0]?.request).toMatchObject({
+      accountId: me,
+      otherAccountId: them,
+      kind: 2,
+      byteLength: '2048',
+    });
+  });
+
+  it('refuses oversized files before calling anyone, and needs the selfie check', async () => {
+    const response = await gql(gateway.url, UPLOAD, {
+      ...(await as(member())),
+      variables: { m: MATCH, k: 'PHOTO', n: 11 * 1024 * 1024 },
+    });
+    expect(codes(response)).toEqual(['BAD_USER_INPUT']);
+    const unverified = await gql(gateway.url, LINK, {
+      ...(await as(member(false))),
+      variables: { a: FILE },
+    });
+    expect(codes(unverified)).toEqual(['VERIFICATION_REQUIRED']);
+    expect(messaging.calls).toEqual([]);
+  });
+
+  it('passes on a download link, or the one NOT_FOUND', async () => {
+    const me = member();
+    messaging.handlers.set('getAttachmentLink', () => ({
+      downloadUrl: 'https://storage.test/get',
+      expiresAt: AT,
+    }));
+    const ok = await gql(gateway.url, LINK, { ...(await as(me)), variables: { a: FILE } });
+    expect(ok.body.data).toEqual({
+      chatAttachmentLink: { url: 'https://storage.test/get', expiresAt: AT.toISOString() },
+    });
+    messaging.handlers.set('getAttachmentLink', () => {
+      throw new GrpcFailure(status.NOT_FOUND, 'That chat is not available.');
+    });
+    expect(
+      codes(await gql(gateway.url, LINK, { ...(await as(me)), variables: { a: FILE } })),
+    ).toEqual(['NOT_FOUND']);
+  });
+});
