@@ -40,3 +40,17 @@ export const signedKeyMessage = (
   keyId: string,
   publicKey: string,
 ): string => `chronos-${kind}-key/1|${keyId}|${publicKey}`;
+
+/** Chat photos and voice notes (ADR-0032, approved 2026-12-01). */
+export const ATTACHMENT_LIMITS = {
+  /** A photo's ciphertext: the approved 10 MB, plus room for the GCM tag. */
+  maxPhotoBytes: 10 * 1024 * 1024 + 1024,
+  /** A voice note's ciphertext; at most 2 minutes are recorded. */
+  maxVoiceBytes: 4 * 1024 * 1024,
+  maxVoiceSeconds: 120,
+  /** Longest side of a re-saved photo, in pixels. */
+  maxPhotoPixels: 2048,
+  ttlDays: 30,
+  uploadLinkSeconds: 600,
+  downloadLinkSeconds: 300,
+} as const;

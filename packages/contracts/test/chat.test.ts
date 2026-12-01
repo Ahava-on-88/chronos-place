@@ -34,3 +34,13 @@ describe('chat limits and nudge (ADR-0029)', () => {
     expect(signedKeyMessage('one-time', 'AAAAAQ', 'pk')).toBe('chronos-one-time-key/1|AAAAAQ|pk');
   });
 });
+
+describe('chat attachments (ADR-0032)', () => {
+  it('holds the approved limits', async () => {
+    const { ATTACHMENT_LIMITS } = await import('../src/chat/index.js');
+    expect(ATTACHMENT_LIMITS.maxPhotoBytes).toBeGreaterThan(10 * 1024 * 1024);
+    expect(ATTACHMENT_LIMITS.maxPhotoBytes).toBeLessThan(10 * 1024 * 1024 + 4096);
+    expect(ATTACHMENT_LIMITS.maxVoiceSeconds).toBe(120);
+    expect(ATTACHMENT_LIMITS.ttlDays).toBe(30);
+  });
+});
