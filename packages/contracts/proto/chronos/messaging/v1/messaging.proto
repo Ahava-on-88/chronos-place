@@ -36,6 +36,12 @@ service MessagingService {
   rpc ListEnvelopes(ListEnvelopesRequest) returns (ListEnvelopesResponse);
   // Deletes envelopes the caller's device has received. Caller: gateway.
   rpc AckEnvelopes(AckEnvelopesRequest) returns (AckEnvelopesResponse);
+  // A short-lived link to upload one encrypted photo or voice note for a match (ADR-0032).
+  // Caller: gateway.
+  rpc CreateAttachmentUpload(CreateAttachmentUploadRequest) returns (CreateAttachmentUploadResponse);
+  // A short-lived link to download one, for the uploader or the other member of an active,
+  // unblocked match only; NOT_FOUND otherwise. Caller: gateway.
+  rpc GetAttachmentLink(GetAttachmentLinkRequest) returns (GetAttachmentLinkResponse);
 }
 
 message OneTimeKey {
@@ -142,4 +148,33 @@ message AckEnvelopesRequest {
 }
 message AckEnvelopesResponse {
   uint32 deleted = 1;
+}
+
+enum AttachmentKind {
+  ATTACHMENT_KIND_UNSPECIFIED = 0;
+  ATTACHMENT_KIND_PHOTO = 1;
+  ATTACHMENT_KIND_VOICE = 2;
+}
+
+message CreateAttachmentUploadRequest {
+  string account_id = 1;
+  string other_account_id = 2;
+  // Only for the size limit: storage never sees the kind (uploads are application/octet-stream).
+  AttachmentKind kind = 3;
+  // Exact ciphertext length; the link accepts nothing else.
+  uint64 byte_length = 4;
+}
+message CreateAttachmentUploadResponse {
+  string attachment_id = 1;
+  string upload_url = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message GetAttachmentLinkRequest {
+  string account_id = 1;
+  string attachment_id = 2;
+}
+message GetAttachmentLinkResponse {
+  string download_url = 1;
+  google.protobuf.Timestamp expires_at = 2;
 }

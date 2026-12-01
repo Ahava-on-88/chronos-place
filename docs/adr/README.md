@@ -34,3 +34,4 @@ Status values: Proposed, Accepted, Superseded. Decisions below were taken by the
 | 0029 | Messaging service: key directory and envelope relay, matched and unblocked only, content-free WebSocket nudge, 30 sends a minute | Accepted (core-restore erasure open) |
 | 0030 | Web chat: per-member encrypted history, only Sign out deletes it, trust on first use with a notice, neutral tab title | Accepted |
 | 0031 | Reports from a chat: evidence sealed on the device to a moderation key (HPKE), intake service, severity from category, report and block | Accepted (retention open with counsel) |
+| 0032 | Chat photos and voice notes: encrypted in the browser with a key per file, metadata removed from photos, ciphertext-only storage, deleted with the match or after 30 days | Accepted |

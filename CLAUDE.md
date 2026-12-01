@@ -44,7 +44,7 @@ If a task seems to require breaking one of these rules, stop and explain why ins
 - **Databases:** PostgreSQL + PostGIS (core) and a separate PostgreSQL cluster (Health Vault). Drizzle ORM and Drizzle migrations.
 - **Cache:** Redis. **Events:** Kafka (Redpanda locally, Amazon MSK in AWS).
 - **Media:** S3-compatible storage (SeaweedFS locally, ADR-0013).
-- **Chat:** end-to-end encryption using the Signal Protocol (libsignal). See ADR-0003.
+- **Chat:** end-to-end encryption with Olm (Double Ratchet) through vodozemac 0.11.2 or later, on web and native, via our own thin binding. See ADR-0003, ADR-0028 and ADR-0029.
 - **Infra:** AWS af-south-1 (Cape Town), EKS, Aurora PostgreSQL, KMS + CloudHSM, Terraform, Argo CD.
 - **Testing:** Vitest, Supertest, Testcontainers, Playwright (web E2E), Maestro (native E2E, M8), k6 (load).
 - **Security tooling:** Semgrep, gitleaks, Trivy, Checkov, OSV-Scanner, Dependabot.
@@ -64,7 +64,7 @@ services/
   profile/             profiles, photos, preferences
   discovery/           feeds, geo queries, ranking
   matching/            likes, passes, matches, blocks
-  messaging/           Signal key directory + encrypted message relay
+  messaging/           chat key directory + encrypted message relay (ADR-0029)
   moderation/          reports, classifiers, review queues
   notifications/       push, email (never health content)
   payments/            subscriptions (RevenueCat webhooks)
@@ -104,7 +104,7 @@ pnpm test:acceptance         # cross-service acceptance tests in tools/acceptanc
 pnpm test:privacy            # leakage tests (logs, events, notifications)
 pnpm test:e2e                # Playwright tests for apps/web (starts the app itself; PLAYWRIGHT_CHROME_PATH=/path/to/chrome uses an installed Chrome)
 pnpm test:e2e:stack          # onboarding and like → match end to end against the real services, with axe checks (needs the stack up; 6 codes a run, of 20 an hour per address)
-pnpm db:migrate              # core-database migrations (identity, profile and matching). Needs the stack up
+pnpm db:migrate              # core-database migrations (identity, profile, matching and messaging). Needs the stack up
 pnpm db:migrate:vault        # Health Vault migrations, roles and audit-log lock (restricted/vault-db). Needs the stack up
 pnpm seed                    # synthetic members into the local core DB (tools/seed; --members N, --reset). Needs db:migrate
 pnpm test:speed              # M3.2 feed speed test: seeds 200,000 synthetic members in a fresh DB (needs TEST_POSTGRES_URL, TEST_REDIS_URL)
