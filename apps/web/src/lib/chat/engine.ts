@@ -1,5 +1,6 @@
-import { signedKeyMessage } from '@chronos/contracts/chat';
+import { ATTACHMENT_LIMITS, signedKeyMessage } from '@chronos/contracts/chat';
 import {
+  type AttachmentKind,
   type ChatApi,
   ChatUnavailable,
   DeviceChanged,
@@ -14,6 +15,7 @@ import {
   OLM_MESSAGE,
   OLM_PRE_KEY,
 } from './crypto-port';
+import { decryptFile, encryptFile, type FileKey } from './media';
 import { decodePayload, encodePayload, MAX_TEXT_LENGTH, type Payload } from './message';
 import type { ChatVault } from './vault';
 
@@ -41,11 +43,47 @@ export type ChatItem =
       sentAt: string;
       status: 'sending' | 'sent' | 'failed' | 'received';
     }
+  /**
+   * A photo or voice note (ADR-0032). The bytes are kept apart, under `file:`; a received one is
+   * downloaded when first shown. `file` (key, IV, hash) is only on received items.
+   */
+  | (FileItem & { kind: 'photo'; width: number; height: number })
+  | (FileItem & { kind: 'voice'; seconds: number; mime: string })
   /** The match's chat security changed (approved 2026-12-01: a notice, no confirmation). */
   | { kind: 'security-changed'; id: string; sentAt: string }
   /** A message this device could not open, or one from a newer app version. */
   | { kind: 'unreadable'; id: string; sentAt: string }
   | { kind: 'unsupported'; id: string; sentAt: string };
+
+interface FileItem {
+  id: string;
+  from: 'me' | 'them';
+  sentAt: string;
+  status: 'sending' | 'sent' | 'failed' | 'received';
+  attachmentId?: string;
+  file?: FileKey;
+}
+
+export type FileChatItem = Extract<ChatItem, { kind: 'photo' | 'voice' }>;
+type SentItem = Extract<ChatItem, { kind: 'message' | 'card' | 'photo' | 'voice' }>;
+
+/** What `fileOf` gives back: the bytes, or why they can't be shown. */
+export type FileResult = { bytes: Uint8Array<ArrayBuffer> } | 'gone' | 'failed';
+
+export interface PhotoFile {
+  bytes: Uint8Array<ArrayBuffer>;
+  width: number;
+  height: number;
+}
+
+export interface VoiceFile {
+  bytes: Uint8Array<ArrayBuffer>;
+  seconds: number;
+  mime: string;
+}
+
+/** AES-GCM adds a 16-byte tag. */
+const GCM_TAG = 16;
 
 interface AccountRecord {
   pickle: string;
@@ -100,6 +138,7 @@ export function browserLock(): <T>(work: () => Promise<T>) => Promise<T> {
 
 const messageKey = (matchId: string, sentAt: string, id: string) =>
   `msg:${matchId}:${sentAt}:${id}`;
+const fileKey = (matchId: string, id: string) => `file:${matchId}:${id}`;
 
 /**
  * The chat engine (M4.3, ADR-0028, ADR-0029): keeps the device's Olm account and sessions, sends
@@ -280,16 +319,104 @@ export class ChatEngine {
     );
   }
 
+  /** Sends a photo (already re-saved without metadata by the caller) or a voice note. */
+  sendPhoto(matchId: string, photo: PhotoFile): Promise<ChatItem> {
+    const { width, height } = photo;
+    return this.#sendFile(
+      matchId,
+      'PHOTO',
+      photo.bytes,
+      (id, sentAt) => ({ kind: 'photo', id, from: 'me', sentAt, status: 'sending', width, height }),
+      (id, sentAt, file) => ({ v: 1, type: 'photo', id, sentAt, ...file, width, height }),
+    );
+  }
+
+  sendVoice(matchId: string, voice: VoiceFile): Promise<ChatItem> {
+    const seconds = Math.min(voice.seconds, ATTACHMENT_LIMITS.maxVoiceSeconds);
+    const { mime } = voice;
+    return this.#sendFile(
+      matchId,
+      'VOICE',
+      voice.bytes,
+      (id, sentAt) => ({ kind: 'voice', id, from: 'me', sentAt, status: 'sending', seconds, mime }),
+      (id, sentAt, file) => ({ v: 1, type: 'voice', id, sentAt, ...file, seconds, mime }),
+    );
+  }
+
+  /**
+   * Shows the item at once as sending, encrypts and uploads the file outside the chat lock (so
+   * messages keep arriving), then sends the message carrying its key.
+   */
+  async #sendFile(
+    matchId: string,
+    kind: AttachmentKind,
+    bytes: Uint8Array<ArrayBuffer>,
+    itemFor: (id: string, sentAt: string) => FileChatItem,
+    payloadFor: (id: string, sentAt: string, file: FileKey & { attachmentId: string }) => Payload,
+  ): Promise<ChatItem> {
+    const max =
+      kind === 'PHOTO' ? ATTACHMENT_LIMITS.maxPhotoBytes : ATTACHMENT_LIMITS.maxVoiceBytes;
+    if (bytes.byteLength === 0 || bytes.byteLength + GCM_TAG > max)
+      throw new RangeError('file size');
+    const id = this.#newId();
+    const sentAt = this.#now().toISOString();
+    const key = messageKey(matchId, sentAt, id);
+    const item = itemFor(id, sentAt);
+    await this.#lock(async () => {
+      await this.#vault.putBytes(fileKey(matchId, id), bytes);
+      await this.#vault.put(key, item);
+    });
+    this.#onChange?.(new Set([matchId]));
+    let attachment: FileKey & { attachmentId: string };
+    try {
+      const { ciphertext, fileKey: file } = await encryptFile(bytes);
+      const upload = await this.#api.createAttachmentUpload(matchId, kind, ciphertext.byteLength);
+      await this.#api.upload(upload.uploadUrl, ciphertext);
+      attachment = { ...file, attachmentId: upload.attachmentId };
+    } catch (error) {
+      await this.#lock(() =>
+        this.#vault.put(key, { ...item, status: 'failed' } satisfies ChatItem),
+      );
+      this.#onChange?.(new Set([matchId]));
+      throw error;
+    }
+    return this.#deliver(
+      matchId,
+      () => ({ ...item, attachmentId: attachment.attachmentId }),
+      (i, at) => payloadFor(i, at, attachment),
+      { id, sentAt },
+    );
+  }
+
+  /**
+   * A photo's or voice note's bytes: from this device, or downloaded, checked against the hash in
+   * the message, decrypted and kept. 'gone' once the server has deleted it.
+   */
+  async fileOf(matchId: string, item: FileChatItem): Promise<FileResult> {
+    const stored = await this.#vault.getBytes(fileKey(matchId, item.id));
+    if (stored) return { bytes: stored };
+    if (!item.attachmentId || !item.file) return 'failed';
+    try {
+      const url = await this.#api.attachmentLink(item.attachmentId);
+      const bytes = await decryptFile(await this.#api.download(url), item.file);
+      await this.#vault.putBytes(fileKey(matchId, item.id), bytes);
+      return { bytes };
+    } catch (error) {
+      return error instanceof ChatUnavailable ? 'gone' : 'failed';
+    }
+  }
+
   #deliver(
     matchId: string,
-    itemFor: (id: string, sentAt: string) => Extract<ChatItem, { kind: 'message' | 'card' }>,
+    itemFor: (id: string, sentAt: string) => SentItem,
     payloadFor: (id: string, sentAt: string) => Payload,
+    fixed?: { id: string; sentAt: string },
   ): Promise<ChatItem> {
     return this.#lock(async () => {
       const { account, record } = await this.#loadAccount();
       const deviceId = record.deviceId ?? (await this.#publish(account, record));
-      const id = this.#newId();
-      const sentAt = this.#now().toISOString();
+      const id = fixed?.id ?? this.#newId();
+      const sentAt = fixed?.sentAt ?? this.#now().toISOString();
       const key = messageKey(matchId, sentAt, id);
       const item = itemFor(id, sentAt);
       await this.#vault.put(key, item);
@@ -430,24 +557,22 @@ export class ChatEngine {
     // The same message twice (an ack that didn't reach the server) is kept once.
     if (await this.#vault.get(`seen:${payload.id}`)) return;
     await this.#vault.put(`seen:${payload.id}`, true);
-    const received: ChatItem =
-      payload.type === 'text'
-        ? {
-            kind: 'message',
-            id: payload.id,
-            from: 'them',
-            body: payload.body,
-            sentAt: envelope.sentAt,
-            status: 'received',
-          }
-        : {
-            kind: 'card',
-            id: payload.id,
-            from: 'them',
-            shared: payload.type === 'card-shared',
-            sentAt: envelope.sentAt,
-            status: 'received',
-          };
+    const base = {
+      id: payload.id,
+      from: 'them',
+      sentAt: envelope.sentAt,
+      status: 'received',
+    } as const;
+    let received: ChatItem;
+    if (payload.type === 'text') received = { ...base, kind: 'message', body: payload.body };
+    else if (payload.type === 'photo' || payload.type === 'voice') {
+      const { attachmentId, key, iv, sha256 } = payload;
+      const file = { ...base, attachmentId, file: { key, iv, sha256 } };
+      received =
+        payload.type === 'photo'
+          ? { ...file, kind: 'photo', width: payload.width, height: payload.height }
+          : { ...file, kind: 'voice', seconds: payload.seconds, mime: payload.mime };
+    } else received = { ...base, kind: 'card', shared: payload.type === 'card-shared' };
     await this.#vault.put(messageKey(envelope.matchId, envelope.sentAt, payload.id), received);
   }
 
@@ -495,6 +620,16 @@ export class ChatEngine {
       if (item?.kind === 'card' && item.id === itemId && item.status === 'failed') {
         await this.#vault.delete(key);
         return this.sendCard(matchId, item.shared);
+      }
+      if ((item?.kind === 'photo' || item?.kind === 'voice') && item.id === itemId) {
+        if (item.status !== 'failed') break;
+        const bytes = await this.#vault.getBytes(fileKey(matchId, item.id));
+        if (!bytes) break;
+        await this.#vault.delete(key);
+        await this.#vault.delete(fileKey(matchId, item.id));
+        return item.kind === 'photo'
+          ? this.sendPhoto(matchId, { bytes, width: item.width, height: item.height })
+          : this.sendVoice(matchId, { bytes, seconds: item.seconds, mime: item.mime });
       }
     }
     throw new RangeError('no such failed message');
