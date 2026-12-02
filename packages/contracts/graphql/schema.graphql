@@ -29,12 +29,16 @@ type Query {
   matches(first: Int = 50, after: String): MatchConnection!
   "Members the member has blocked, newest first, so a block can be undone from settings."
   blockedMembers: [BlockedMember!]!
+  "The key to seal report evidence to (ADR-0031)."
+  moderationKey: ModerationKey!
   """
   Encrypted chat messages waiting for the member's device, oldest first (ADR-0029). At most 100
   per page. Messages from a member the viewer can no longer hear from are left out. Needs a passed
   selfie check.
   """
   chatEnvelopes(deviceId: ID!, first: Int = 50, after: String): ChatEnvelopeConnection!
+  "A 5-minute link to download an encrypted chat photo or voice note (ADR-0032)."
+  chatAttachmentLink(attachmentId: ID!): ChatAttachmentLink!
 
   "The member's own health profile. Null when none has been created."
   myHealthProfile: HealthProfile
@@ -88,6 +92,11 @@ type Mutation {
   block(accountId: ID!): Boolean!
   "Removes the member's own block. Restores nothing: no match, no likes. Always true."
   unblock(accountId: ID!): Boolean!
+  """
+  Reports a match (ADR-0031). Evidence (chosen messages and the note) is sealed on the device to
+  the moderation key; the server can't read it. Optionally blocks them in the same step. At most
+  10 an hour. Needs sign-in, never the selfie check: safety is never gated.
+  """
   report(input: ReportInput!): Report!
 
   """
@@ -104,6 +113,15 @@ type Mutation {
   sendChatEnvelope(input: ChatEnvelopeInput!): SentChatEnvelope!
   "Deletes messages the device has received. Returns how many were deleted."
   ackChatEnvelopes(deviceId: ID!, envelopeIds: [ID!]!): Int!
+  """
+  A 10-minute link to upload one encrypted photo or voice note for a match (ADR-0032). The upload
+  must be exactly byteLength bytes, sent as application/octet-stream. Needs a passed selfie check.
+  """
+  createChatAttachmentUpload(
+    matchId: ID!
+    kind: ChatAttachmentKind!
+    byteLength: Int!
+  ): ChatAttachmentUpload!
 
   upsertHealthProfile(input: HealthProfileInput!): HealthProfile!
   setHealthVisibility(visibility: HealthVisibility!, filterOptIn: Boolean): HealthProfile!
@@ -231,6 +249,22 @@ type ChatEnvelope {
 type ChatEnvelopeEdge {
   cursor: String!
   node: ChatEnvelope!
+}
+
+enum ChatAttachmentKind {
+  PHOTO
+  VOICE
+}
+
+type ChatAttachmentUpload {
+  attachmentId: ID!
+  uploadUrl: String!
+  expiresAt: DateTime!
+}
+
+type ChatAttachmentLink {
+  url: String!
+  expiresAt: DateTime!
 }
 
 type ChatEnvelopeConnection {
@@ -591,9 +625,29 @@ enum ReportStatus {
 }
 
 input ReportInput {
-  subjectId: ID!
+  "A UUID chosen by the app; the evidence is sealed with it, and a repeat returns the first report."
+  id: ID!
+  "The match the report is about."
+  matchId: ID!
   category: ReportCategory!
-  note: String
+  "Sealed evidence: the chosen messages and the note, never sent in the clear."
+  evidence: SealedEvidenceInput
+  "Also block them (on by default in the app)."
+  block: Boolean! = false
+}
+
+input SealedEvidenceInput {
+  "The moderation key it was sealed to (from moderationKey)."
+  keyId: String!
+  "HPKE output, standard base64, at most 256 KiB decoded."
+  ciphertext: String!
+}
+
+"The key apps seal report evidence to (ADR-0031). Public; only moderators hold its private half."
+type ModerationKey {
+  keyId: String!
+  "X25519, unpadded base64."
+  publicKey: String!
 }
 
 type Report {
