@@ -29,6 +29,8 @@ type Query {
   matches(first: Int = 50, after: String): MatchConnection!
   "Members the member has blocked, newest first, so a block can be undone from settings."
   blockedMembers: [BlockedMember!]!
+  "The key to seal report evidence to (ADR-0031)."
+  moderationKey: ModerationKey!
   """
   Encrypted chat messages waiting for the member's device, oldest first (ADR-0029). At most 100
   per page. Messages from a member the viewer can no longer hear from are left out. Needs a passed
@@ -90,6 +92,11 @@ type Mutation {
   block(accountId: ID!): Boolean!
   "Removes the member's own block. Restores nothing: no match, no likes. Always true."
   unblock(accountId: ID!): Boolean!
+  """
+  Reports a match (ADR-0031). Evidence (chosen messages and the note) is sealed on the device to
+  the moderation key; the server can't read it. Optionally blocks them in the same step. At most
+  10 an hour. Needs sign-in, never the selfie check: safety is never gated.
+  """
   report(input: ReportInput!): Report!
 
   """
@@ -618,9 +625,29 @@ enum ReportStatus {
 }
 
 input ReportInput {
-  subjectId: ID!
+  "A UUID chosen by the app; the evidence is sealed with it, and a repeat returns the first report."
+  id: ID!
+  "The match the report is about."
+  matchId: ID!
   category: ReportCategory!
-  note: String
+  "Sealed evidence: the chosen messages and the note, never sent in the clear."
+  evidence: SealedEvidenceInput
+  "Also block them (on by default in the app)."
+  block: Boolean! = false
+}
+
+input SealedEvidenceInput {
+  "The moderation key it was sealed to (from moderationKey)."
+  keyId: String!
+  "HPKE output, standard base64, at most 256 KiB decoded."
+  ciphertext: String!
+}
+
+"The key apps seal report evidence to (ADR-0031). Public; only moderators hold its private half."
+type ModerationKey {
+  keyId: String!
+  "X25519, unpadded base64."
+  publicKey: String!
 }
 
 type Report {
