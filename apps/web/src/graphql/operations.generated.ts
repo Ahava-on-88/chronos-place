@@ -138,8 +138,8 @@ export const OPERATIONS = {
     "text": "query BlockedMembers {\n  blockedMembers {\n    accountId\n    displayName\n    blockedAt\n  }\n}"
   },
   "SetArea": {
-    "hash": "d0e6230d38f45e05df80385421f7eb8bd8fa7c5fc01bae635e592ee4188b35c5",
-    "text": "mutation SetArea($location: LocationInput!) {\n  updateProfile(input: {location: $location}) {\n    id\n    sharesDistance\n  }\n}"
+    "hash": "12b4fbf5ee0e48cc97bcdd45220ee2ff8c0bdcbf563fd620dd83d05d9e4e8c1e",
+    "text": "mutation SetArea($location: LocationInput!) {\n  updateProfile(input: { location: $location }) {\n    id\n    sharesDistance\n  }\n}"
   },
   "PublishChatKeys": {
     "hash": "28ad859325951ae0d3d9c5829a8199b200aa153e18309a5938542cdcbeda2b03",
