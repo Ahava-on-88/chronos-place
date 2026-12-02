@@ -8,6 +8,7 @@ import {
 import { loadSync } from '@grpc/proto-loader';
 import { DISCOVERY_PROTO } from '../../src/discovery/discovery-client.js';
 import { MATCHING_PROTO } from '../../src/matching/matching-client.js';
+import { MESSAGING_PROTO } from '../../src/messaging/messaging-client.js';
 import { GrpcFailure } from './fake-identity.js';
 
 type Handler = (request: Record<string, unknown>) => unknown;
@@ -16,7 +17,7 @@ type Handler = (request: Record<string, unknown>) => unknown;
  * A stand-in for one service, speaking its real contract over gRPC. Tests add handlers (by camelCase
  * method name, e.g. "getMatch") for what they exercise; anything else answers UNIMPLEMENTED.
  */
-class FakeGrpcService {
+export class FakeGrpcService {
   readonly handlers = new Map<string, Handler>();
   readonly calls: { method: string; request: Record<string, unknown> }[] = [];
   #server = new Server();
@@ -91,5 +92,11 @@ export class FakeMatching extends FakeGrpcService {
 export class FakeDiscovery extends FakeGrpcService {
   constructor() {
     super(DISCOVERY_PROTO, 'chronos.discovery.v1.DiscoveryService');
+  }
+}
+
+export class FakeMessaging extends FakeGrpcService {
+  constructor() {
+    super(MESSAGING_PROTO, 'chronos.messaging.v1.MessagingService');
   }
 }

@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { CHAT_LIMITS } from '@chronos/contracts/chat';
 import { GraphQLError } from 'graphql';
 import type { Redis } from 'ioredis';
 
@@ -18,6 +19,8 @@ export const RATE_LIMITS = {
   healthReadsPerAccount: { limit: 120, windowSeconds: 10 * 60 },
   /** Health changes by a member: profile, visibility, filters, shares (M2.8). */
   healthWritesPerAccount: { limit: 60, windowSeconds: 60 * 60 },
+  /** Chat messages sent by a member (approved 2026-11-29, ADR-0029 h). */
+  chatSendsPerAccount: { limit: CHAT_LIMITS.sendsPerMinute, windowSeconds: 60 },
 } as const;
 
 export interface RateLimitStore {
@@ -119,6 +122,17 @@ export class RateLimiter {
     if (count > limit) {
       // Generic on purpose: the message must not imply health (CLAUDE.md rule 3).
       throw new GraphQLError('Too many requests. Try again later.', {
+        extensions: { code: 'RATE_LIMITED', retryAfterSeconds: resetSeconds },
+      });
+    }
+  }
+
+  /** Counts one chat message sent by the member; refuses past 30 a minute (ADR-0029 h). */
+  async checkChatSend(accountId: string): Promise<void> {
+    const { limit, windowSeconds } = RATE_LIMITS.chatSendsPerAccount;
+    const { count, resetSeconds } = await this.#store.hit(`chat-send:${accountId}`, windowSeconds);
+    if (count > limit) {
+      throw new GraphQLError("You're sending messages very quickly. Please wait a moment.", {
         extensions: { code: 'RATE_LIMITED', retryAfterSeconds: resetSeconds },
       });
     }
