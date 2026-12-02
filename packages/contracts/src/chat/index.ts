@@ -41,6 +41,19 @@ export const signedKeyMessage = (
   publicKey: string,
 ): string => `chronos-${kind}-key/1|${keyId}|${publicKey}`;
 
+/** Reports (ADR-0031). */
+export const REPORT_LIMITS = {
+  /** Messages a reporter can forward with one report. */
+  maxMessages: 20,
+  /** Largest sealed evidence bundle accepted, in bytes. */
+  maxEvidenceBytes: 256 * 1024,
+  /** Reports per member per hour (gateway). */
+  perHour: 10,
+} as const;
+
+/** HPKE info string evidence is sealed under (ADR-0031 a): domain separation for this use only. */
+export const REPORT_EVIDENCE_INFO = 'chronos-report-evidence/1';
+
 /** Chat photos and voice notes (ADR-0032, approved 2026-12-01). */
 export const ATTACHMENT_LIMITS = {
   /** A photo's ciphertext: the approved 10 MB, plus room for the GCM tag. */
