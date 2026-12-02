@@ -95,3 +95,11 @@ describe('privacy: the relay carries keys and ciphertext only (ADR-0028, ADR-002
     ).toEqual(['envelope_id', 'match_id', 'sender_device_id', 'kind', 'ciphertext', 'sent_at']);
   });
 });
+
+describe('privacy: attachments carry no kind to storage and no content (ADR-0032)', () => {
+  it('never names a content type, file name or text', () => {
+    for (const name of ['CreateAttachmentUploadRequest', 'GetAttachmentLinkResponse'])
+      expect(PROTO).toContain(`message ${name}`);
+    expect(PROTO).not.toMatch(/content_type|mime|file_name|filename/);
+  });
+});
