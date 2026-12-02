@@ -27,6 +27,7 @@ export class Attachments {
   readonly #relationships: Relationships;
   readonly #logger: Logger;
   readonly #now: () => Date;
+  readonly #batch: number;
 
   constructor(deps: {
     db: NodePgDatabase;
@@ -34,12 +35,15 @@ export class Attachments {
     relationships: Relationships;
     logger: Logger;
     now?: () => Date;
+    /** Files deleted per pass; tests set it low. */
+    batchSize?: number;
   }) {
     this.#db = deps.db;
     this.#storage = deps.storage;
     this.#relationships = deps.relationships;
     this.#logger = deps.logger;
     this.#now = deps.now ?? (() => new Date());
+    this.#batch = deps.batchSize ?? 5_000;
   }
 
   async #match(a: string, b: string): Promise<string | undefined> {
@@ -115,30 +119,33 @@ export class Attachments {
     return rows.length;
   }
 
-  async #removeWhere(where: SQL | undefined): Promise<number> {
-    const rows = await this.#db
-      .select({ id: attachments.id, objectKey: attachments.objectKey })
-      .from(attachments)
-      .where(where)
-      .limit(5_000);
-    return this.#remove(rows);
+  /** Deletes in passes until nothing matches, so no file is left behind however many there are. */
+  async #removeAll(where: SQL | undefined): Promise<number> {
+    let total = 0;
+    for (;;) {
+      const rows = await this.#db
+        .select({ id: attachments.id, objectKey: attachments.objectKey })
+        .from(attachments)
+        .where(where)
+        .limit(this.#batch);
+      total += await this.#remove(rows);
+      if (rows.length < this.#batch) return total;
+    }
   }
 
   /** 30 days after upload (ADR-0032 e). */
   async expire(): Promise<number> {
-    let total = 0;
-    for (let n = 1; n > 0; total += n)
-      n = await this.#removeWhere(lte(attachments.expiresAt, this.#now()));
+    const total = await this.#removeAll(lte(attachments.expiresAt, this.#now()));
     if (total > 0) this.#logger.info({ deleted: total }, 'expired chat files deleted');
     return total;
   }
 
   deleteMatch(matchId: string): Promise<number> {
-    return this.#removeWhere(eq(attachments.matchId, matchId));
+    return this.#removeAll(eq(attachments.matchId, matchId));
   }
 
   deletePair(a: string, b: string): Promise<number> {
-    return this.#removeWhere(
+    return this.#removeAll(
       or(
         and(eq(attachments.uploaderId, a), eq(attachments.recipientId, b)),
         and(eq(attachments.uploaderId, b), eq(attachments.recipientId, a)),
@@ -147,12 +154,9 @@ export class Attachments {
   }
 
   /** Account erasure: files they sent and files sent to them. */
-  async erase(accountId: string): Promise<number> {
-    let total = 0;
-    for (let n = 1; n > 0; total += n)
-      n = await this.#removeWhere(
-        or(eq(attachments.uploaderId, accountId), eq(attachments.recipientId, accountId)),
-      );
-    return total;
+  erase(accountId: string): Promise<number> {
+    return this.#removeAll(
+      or(eq(attachments.uploaderId, accountId), eq(attachments.recipientId, accountId)),
+    );
   }
 }

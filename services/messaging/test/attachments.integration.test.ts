@@ -4,7 +4,11 @@ import { AttachmentKind } from '@chronos/contracts/messaging';
 import { status } from '@grpc/grpc-js';
 import { firstValueFrom as call } from 'rxjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createLogger } from '@chronos/logger';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { runMigrations } from '../src/db/migrate.js';
+import { Attachments } from '../src/messaging/attachments.js';
+import { InMemoryMediaStorage } from '../src/messaging/media-storage.js';
 import { startTestDatabase, type TestDatabase } from './support/database.js';
 import { startService } from './support/service.js';
 
@@ -165,5 +169,36 @@ describe('chat attachments (ADR-0032)', () => {
       expect(service.media.objects.has(f.key)).toBe(false);
       expect(await rows('id = $1', [f.attachmentId])).toBe(0);
     }
+  });
+
+  it('deletes every file of an ended match or a block, past one batch', async () => {
+    const storage = new InMemoryMediaStorage();
+    const small = new Attachments({
+      db: drizzle(db.pool),
+      storage,
+      relationships: service.relationships,
+      logger: createLogger({ service: 'test', level: 'fatal' }),
+      now: () => now,
+      batchSize: 2,
+    });
+    const ended = pair();
+    const blocked = pair();
+    for (let i = 0; i < 5; i += 1) {
+      await small.createUpload({
+        accountId: ended.a,
+        otherAccountId: ended.b,
+        kind: 'photo',
+        byteLength: 10,
+      });
+      await small.createUpload({
+        accountId: blocked.b,
+        otherAccountId: blocked.a,
+        kind: 'voice',
+        byteLength: 10,
+      });
+    }
+    expect(await small.deleteMatch(ended.matchId)).toBe(5);
+    expect(await small.deletePair(blocked.a, blocked.b)).toBe(5);
+    expect(await rows('match_id = any($1)', [[ended.matchId, blocked.matchId]])).toBe(0);
   });
 });
