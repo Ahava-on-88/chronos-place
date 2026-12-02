@@ -9,7 +9,8 @@ import { InMemoryRateLimitStore, type RateLimitStore } from '../../src/limits/ra
 import { createGatewayRuntime } from '../../src/runtime.js';
 import type { FakeIdentity } from './fake-identity.js';
 import type { FakeDisclosure } from './fake-disclosure.js';
-import type { FakeDiscovery, FakeMatching } from './fake-matching.js';
+import type { FakeDiscovery, FakeMatching, FakeMessaging } from './fake-matching.js';
+import { NudgeHub } from '../../src/chat/nudge-hub.js';
 import type { FakeProfile } from './fake-profile.js';
 
 export const freePort = (): Promise<number> =>
@@ -41,6 +42,10 @@ export async function startGateway(
     disclosure?: FakeDisclosure;
     matching?: FakeMatching;
     discovery?: FakeDiscovery;
+    messaging?: FakeMessaging;
+    /** Nudges are fed by the test; never Redis. */
+    nudges?: NudgeHub;
+    env?: Record<string, string>;
   } = {},
 ): Promise<TestGateway> {
   const port = await freePort();
@@ -51,6 +56,7 @@ export async function startGateway(
         createGatewayRuntime(config, logger, {
           refreshLock,
           rateLimitStore: options.rateLimitStore ?? new InMemoryRateLimitStore(),
+          nudges: options.nudges ?? new NudgeHub(),
           ...(options.persistedOperations
             ? { persistedOperations: options.persistedOperations }
             : {}),
@@ -75,10 +81,12 @@ export async function startGateway(
       DISCLOSURE_GRPC_ADDRESS: `127.0.0.1:${String(options.disclosure?.port ?? 1)}`,
       MATCHING_GRPC_ADDRESS: `127.0.0.1:${String(options.matching?.port ?? 1)}`,
       DISCOVERY_GRPC_ADDRESS: `127.0.0.1:${String(options.discovery?.port ?? 1)}`,
+      MESSAGING_GRPC_ADDRESS: `127.0.0.1:${String(options.messaging?.port ?? 1)}`,
       TRUSTED_PROXY_HOPS: '0',
       // Not contacted: the refresh lock is in memory in these tests.
       REDIS_URL: 'redis://127.0.0.1:1',
       RATE_LIMIT_HASH_KEY: 'c3ludGhldGljLXJhdGUtbGltaXQta2V5LWZvci10ZXN0cy0zMmI=',
+      ...options.env,
     },
     ...(options.logger ? { logger: options.logger } : {}),
     onInvalidConfig: 'throw',

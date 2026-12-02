@@ -1,0 +1,35 @@
+[package]
+name = "chronos-chat-crypto"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "UNLICENSED"
+publish = false
+description = "Thin binding over vodozemac (Olm) for Chronos Place chat (ADR-0028). No cryptography of its own."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# ADR-0028 a: 0.11.2 or later (RUSTSEC-2026-0445, RUSTSEC-2026-0451). Cargo.lock pins the exact
+# version; tests/version_floor.rs fails the build below the floor. libolm compatibility is off:
+# we never read libolm pickles.
+vodozemac = { version = "0.11.2", default-features = false, features = ["precomputed-tables"] }
+thiserror = "2"
+
+wasm-bindgen = { version = "0.2.130", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# getrandom's browser backend; see .cargo/config.toml.
+vodozemac = { version = "0.11.2", default-features = false, features = ["precomputed-tables", "wasm_js"] }
+
+[features]
+# The JavaScript bindings (src/wasm.rs). Built for the web with `pnpm build:wasm`; also
+# compile-checked natively with `cargo clippy --features bindings`.
+bindings = ["dep:wasm-bindgen"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

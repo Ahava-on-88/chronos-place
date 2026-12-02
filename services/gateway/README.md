@@ -5,6 +5,14 @@ The GraphQL front door for the member app (TASKS M1.3, [ADR-0021](../../docs/adr
 - Sessions live in `HttpOnly`, `SameSite=Strict` cookies only. Tokens never reach browser JavaScript.
 - Without a session, only `requestOtp`, `verifyOtp` and `refreshSession` work. Before onboarding is finished, only the onboarding steps work.
 - Selfie verification ([ADR-0022](../../docs/adr/0022-liveness-verification.md)): captures are posted as JSON to `POST /verification/capture` (signed-in, onboarded members; at most 3 MB of images; `Cache-Control: no-store`). Fields in `VERIFIED_FIELDS` answer `VERIFICATION_REQUIRED` until the member is verified.
+- Chat ([ADR-0029](../../docs/adr/0029-messaging-key-directory-and-relay.md)): the chat fields pass public keys and base64 ciphertext through to messaging, and never look inside.
+  - A match id is turned into the other member through matching's `GetMatch`, and messaging checks the match again.
+  - Every refusal (not your match, unmatched, blocked, no device yet) gives the same `NOT_FOUND`. A stale device gives `CHAT_DEVICE_CHANGED`.
+  - Sends are limited to 30 a minute per member.
+- Chat socket: `/graphql/ws`, using the `graphql-ws` protocol. It runs only `subscription { chatWaiting }`, which says that messages are waiting and nothing else.
+  - It opens only from an allowed `Origin` (browsers send cookies with WebSockets from any site), with a valid session cookie, for an active, verified member, with at most 5 sockets per member on each replica.
+  - It closes when the access token expires (the app reconnects after refreshing), and when a nudge finds the member no longer allowed.
+  - Nudges arrive from messaging through Redis (`chronos:chat:waiting:v1`), and name the recipient only.
 - Errors carry known codes and fixed messages only.
 - Limits: 300 requests a minute per IP and 600 per account, a query depth of 10 and complexity of 1,000, and size caps. Outside development, only approved operations run.
 
@@ -19,7 +27,9 @@ Shared settings come from `@chronos/service-kit`. The gateway's own settings (`s
 | `DISCLOSURE_GRPC_ADDRESS`   | `127.0.0.1:50055` | The Disclosure Service, the only door to health data: every health field and `shareHealthCard`.                                                                                                                                                       |
 | `MATCHING_GRPC_ADDRESS`     | `127.0.0.1:50056` | Matching (M3.1): `like`, `pass`, `unmatch`, `block`, `unblock`, `matches`, `blockedMembers`, and the match behind `shareHealthCard`. Liking someone the member cannot see answers as no match, without asking matching, so a block is never revealed. |
 | `DISCOVERY_GRPC_ADDRESS`    | `127.0.0.1:50057` | Discovery (M3.2): `feed`. Discovery gives ids in order; the cards come from profile, which applies blocks, private mode and distance rounding again. `feed.status` says why a feed is empty (`LOCATION_REQUIRED`, `PROFILE_REQUIRED`).                |
-| `REDIS_URL`                 | (required)        | Refresh locks across replicas; rate limits next.                                                                                                                                                                                                      |
+| `MESSAGING_GRPC_ADDRESS`    | `127.0.0.1:50058` | Messaging (M4.2): the chat fields.                                                                                                                                                                                                                    |
+| `CHAT_SOCKET_ORIGINS`       | (unset)           | Comma-separated origins allowed to open the chat socket. Required outside development; development allows `localhost` and `127.0.0.1`.                                                                                                                |
+| `REDIS_URL`                 | (required)        | Refresh locks, rate limits, and chat nudges.                                                                                                                                                                                                          |
 | `RATE_LIMIT_HASH_KEY`       | (required)        | Base64, at least 32 bytes. Keyed hashes of IPs in rate-limit keys.                                                                                                                                                                                    |
 | `PERSISTED_OPERATIONS_PATH` | (unset)           | The approved-operations manifest. Required outside development.                                                                                                                                                                                       |
 | `GRAPHQL_PUBLIC_PATH`       | `/api/graphql`    | The path the browser uses; the refresh cookie is scoped to it.                                                                                                                                                                                        |

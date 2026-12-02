@@ -1,0 +1,15 @@
+{
+  "name": "@chronos/chat-crypto",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Chat encryption for Chronos Place: a thin Rust binding over vodozemac (Olm), compiled to WebAssembly (ADR-0028).",
+  "type": "module",
+  "files": [
+    "pkg"
+  ],
+  "scripts": {
+    "build:wasm": "cargo build --release --locked --target wasm32-unknown-unknown --features bindings && wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/chronos_chat_crypto.wasm",
+    "test": "cargo test --locked --features bindings",
+    "lint": "cargo fmt --check && cargo clippy --locked --all-targets --features bindings -- -D warnings"
+  }
+}
