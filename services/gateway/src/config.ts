@@ -37,6 +37,26 @@ export const gatewayConfig = {
     .string()
     .regex(/^[A-Za-z0-9.-]+:\d{1,5}$/)
     .default('127.0.0.1:50056'),
+  /** host:port of the messaging service's gRPC API: chat keys and envelopes (M4.2). */
+  MESSAGING_GRPC_ADDRESS: z
+    .string()
+    .regex(/^[A-Za-z0-9.-]+:\d{1,5}$/)
+    .default('127.0.0.1:50058'),
+  /**
+   * Origins whose pages may open the chat WebSocket (ADR-0029 g), comma-separated. Browsers send
+   * cookies with a WebSocket from any site, so any other Origin is refused. Required outside
+   * development; development allows the local web app.
+   */
+  CHAT_SOCKET_ORIGINS: z
+    .string()
+    .transform((s) =>
+      s
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.url()).min(1))
+    .optional(),
   /**
    * Path the browser uses for GraphQL, behind the web app's same-origin rewrite (ADR-0017).
    * The refresh cookie is scoped to it, so it is not sent with page requests.

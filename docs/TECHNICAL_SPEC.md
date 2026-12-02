@@ -345,15 +345,16 @@ Implementation notes (M2.6, approved):
 
 ## 5. Messaging (end-to-end encrypted)
 
-See ADR-0003. Summary:
+See ADR-0003 and ADR-0028. Summary:
 
-- Signal Protocol (X3DH / PQXDH key agreement + Double Ratchet) via libsignal.
-- **messaging** service stores only: identity keys, signed prekeys, one-time prekeys, and encrypted envelopes until delivered (max 30 days).
+- Olm (3DH key agreement + Double Ratchet) via vodozemac 0.11.2 or later, on web and native, through our own thin binding in `packages/chat-crypto` (ADR-0028). No post-quantum key agreement at GA.
+- **messaging** service stores only: per device, public identity keys (Curve25519, Ed25519), a signed fallback key and one-time keys, and encrypted envelopes until delivered (max 30 days).
+- **Web key storage:** pickled Olm state in IndexedDB, encrypted with a pickle key wrapped by a non-extractable WebCrypto key (weaker than a hardware keystore; see ADR-0028).
 - Transport: WebSocket (authenticated with session token), with push wake-ups that carry **no content**.
 - Messaging is allowed only between members with an active match and no block.
 - **Disclosure card:** the sender's app requests its own health view, renders a preview, and on confirm calls `GrantDisclosure` for that viewer. The card itself contains a reference, not the health data; the recipient's app fetches via `ViewHealthProfile` (purpose CHAT_CARD), so revocation works.
 - **Reporting:** the reporter's app decrypts selected messages locally and submits them with the report to moderation, encrypted to the moderation service key.
-- **Risk:** React Native has no official libsignal binding. Task M4.1 is a spike to choose between a native module wrapping libsignal (Rust, via JSI/Turbo Module) and an audited community binding. Do not ship custom cryptography.
+- **Native (M8):** the same binding crate through uniffi. Do not ship custom cryptography: the binding only calls vodozemac.
 
 ---
 

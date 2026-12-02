@@ -1,5 +1,7 @@
 # ADR-0003: End-to-end encrypted messaging
 
+> **Superseded in part (2026-11-29):** ADR-0028 replaces the protocol and library (Olm through vodozemac on every platform, instead of libsignal) and the M4.1 spike below. Server storage, media, reporting and the one-device rule still apply.
+
 ## Decision
 - Protocol: Signal Protocol (PQXDH + Double Ratchet) using Signal's official `libsignal` (Rust core).
 - Mobile integration: a first-party Expo native module (Turbo Module) that wraps the official libsignal Swift (iOS) and Java/Kotlin (Android) bindings. No JavaScript re-implementation and no unaudited community port.

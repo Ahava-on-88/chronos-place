@@ -13,6 +13,9 @@ import { IDENTITY_PROTO } from './identity/proto.js';
 import { DisclosureClient } from './disclosure/disclosure-client.js';
 import { DiscoveryClient } from './discovery/discovery-client.js';
 import { MatchingClient } from './matching/matching-client.js';
+import { MessagingClient } from './messaging/messaging-client.js';
+import type { NudgeHub } from './chat/nudge-hub.js';
+import { RedisNudgeHub } from './chat/nudge-hub.js';
 import { ProfileClient } from './profile/profile-client.js';
 
 export type GatewayConfig = ServiceConfig<typeof gatewayConfig>;
@@ -29,6 +32,11 @@ export interface GatewayRuntime {
   disclosure: DisclosureClient;
   matching: MatchingClient;
   discovery: DiscoveryClient;
+  messaging: MessagingClient;
+  /** Chat nudges for members with a socket open on this replica (ADR-0029 g). */
+  nudges: NudgeHub;
+  /** Origins allowed to open the chat socket; undefined only in development. */
+  chatSocketOrigins: readonly string[] | undefined;
   keys: SigningKeyCache;
   /** State and verified flag of an account, cached briefly for the guard. */
   accountInfo: (accountId: string) => Promise<AccountInfo>;
@@ -39,7 +47,7 @@ export interface GatewayRuntime {
   persistedOperations: PersistedOperations | undefined;
   /** True outside development: only approved operations run. */
   enforcePersistedOperations: boolean;
-  close: () => void;
+  close: () => Promise<void>;
 }
 
 const stateOf = (status: AccountStatus): AccountState =>
@@ -58,6 +66,8 @@ export function createGatewayRuntime(
     disclosure?: DisclosureClient;
     matching?: MatchingClient;
     discovery?: DiscoveryClient;
+    messaging?: MessagingClient;
+    nudges?: NudgeHub;
     refreshLock?: RefreshLock;
     rateLimitStore?: RateLimitStore;
     persistedOperations?: PersistedOperations;
@@ -96,6 +106,12 @@ export function createGatewayRuntime(
       address: config.DISCOVERY_GRPC_ADDRESS,
       credentials: grpcClientCredentials(config, 'discovery'),
     });
+  const messaging =
+    overrides.messaging ??
+    new MessagingClient({
+      address: config.MESSAGING_GRPC_ADDRESS,
+      credentials: grpcClientCredentials(config, 'messaging'),
+    });
   const keys = new SigningKeyCache({
     fetch: async () =>
       (await identity.call<{ keys: { kid: string; jwkJson: string }[] }>('getSigningKeys', {}))
@@ -111,6 +127,10 @@ export function createGatewayRuntime(
   if (!development && persistedOperations === undefined) {
     throw new Error('PERSISTED_OPERATIONS_PATH is required outside development');
   }
+  if (!development && config.CHAT_SOCKET_ORIGINS === undefined) {
+    throw new Error('CHAT_SOCKET_ORIGINS is required outside development');
+  }
+  const nudges = overrides.nudges ?? new RedisNudgeHub(config.REDIS_URL.reveal(), logger);
 
   const needsRedis = !overrides.refreshLock || !overrides.rateLimitStore;
   const redis = needsRedis
@@ -146,6 +166,9 @@ export function createGatewayRuntime(
     disclosure,
     matching,
     discovery: discoveryClient,
+    messaging,
+    nudges,
+    chatSocketOrigins: config.CHAT_SOCKET_ORIGINS,
     keys,
     accountInfo,
     forgetAccountState: (accountId) => states.delete(accountId),
@@ -153,12 +176,14 @@ export function createGatewayRuntime(
     rateLimiter,
     persistedOperations,
     enforcePersistedOperations: overrides.enforcePersistedOperations ?? !development,
-    close: () => {
+    close: async () => {
       identity.close();
       profile.close();
       disclosure.close();
       matching.close();
       discoveryClient.close();
+      messaging.close();
+      await nudges.close();
       redis?.disconnect();
     },
   };
