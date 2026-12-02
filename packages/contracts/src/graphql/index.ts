@@ -45,4 +45,6 @@ export const VERIFIED_FIELDS: readonly string[] = [
   'sendChatEnvelope',
   'ackChatEnvelopes',
   'chatWaiting',
+  'createChatAttachmentUpload',
+  'chatAttachmentLink',
 ];
