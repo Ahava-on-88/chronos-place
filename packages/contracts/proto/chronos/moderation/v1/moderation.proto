@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package chronos.moderation.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Report intake (TASKS M4.5, ADR-0031). Queues, review and enforcement are M5.
+//
+// Conventions
+// - Callers are authenticated by mTLS identity and checked against a per-method allow-list (M2.5).
+// - Evidence is sealed on the reporter's device to the moderation public key (HPKE). The service
+//   stores ciphertext it cannot open, and never logs it or its size.
+// - Severity comes from the category (ADR-0031 c); the caller never sets it.
+service ModerationService {
+  // Records one report and its sealed evidence, and publishes report.created. Caller: gateway.
+  rpc SubmitReport(SubmitReportRequest) returns (SubmitReportResponse);
+}
+
+enum ReportCategory {
+  REPORT_CATEGORY_UNSPECIFIED = 0;
+  REPORT_CATEGORY_SCAM = 1;
+  REPORT_CATEGORY_HARASSMENT = 2;
+  REPORT_CATEGORY_OUTING_THREAT = 3;
+  REPORT_CATEGORY_FAKE = 4;
+  REPORT_CATEGORY_UNDERAGE = 5;
+  REPORT_CATEGORY_OTHER = 6;
+}
+
+enum ReportStatus {
+  REPORT_STATUS_UNSPECIFIED = 0;
+  REPORT_STATUS_RECEIVED = 1;
+}
+
+message SealedEvidence {
+  // Which moderation key it was sealed to.
+  string key_id = 1;
+  // HPKE output (encapsulated key and ciphertext), at most 256 KiB. The report id is its AAD.
+  bytes ciphertext = 2;
+}
+
+message SubmitReportRequest {
+  // Chosen by the reporter's app (a UUID): the evidence is sealed with it as AAD, and a repeat
+  // returns the first report.
+  string report_id = 1;
+  string reporter_account_id = 2;
+  string subject_account_id = 3;
+  // The match the report was made from, when there is one.
+  string match_id = 4;
+  ReportCategory category = 5;
+  // Optional: a report can be made without evidence.
+  SealedEvidence evidence = 6;
+}
+message SubmitReportResponse {
+  string report_id = 1;
+  ReportStatus status = 2;
+  google.protobuf.Timestamp created_at = 3;
+}
