@@ -33,3 +33,4 @@ Status values: Proposed, Accepted, Superseded. Decisions below were taken by the
 | 0027 | Ranking v1: five signals with balanced weights, photos count lightly, activity for ordering only | Accepted |
 | 0028 | Chat encryption with vodozemac (Olm) on every platform, own thin binding, version 0.11.2 or later | Accepted (review before launch) |
 | 0029 | Messaging service: key directory and envelope relay, matched and unblocked only, content-free WebSocket nudge, 30 sends a minute | Accepted (core-restore erasure open) |
+| 0031 | Reports from a chat: evidence sealed on the device to a moderation key (HPKE), intake service, severity from category, report and block | Accepted (retention open with counsel) |
