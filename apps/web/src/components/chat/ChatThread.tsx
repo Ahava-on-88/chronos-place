@@ -9,12 +9,14 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { ChatUnavailable } from '@/lib/chat/api';
-import type { ChatItem } from '@/lib/chat/engine';
+import type { ChatItem, PhotoFile, VoiceFile } from '@/lib/chat/engine';
 import { MAX_TEXT_LENGTH } from '@/lib/chat/message';
 import { ConfirmDialog } from '@/components/discovery/ConfirmDialog';
 import { messageOf } from '@/lib/graphql-errors';
 import { CHAT_COPY } from './chat-copy';
 import { HealthCardDialog } from './HealthCardDialog';
+import { ChatFile } from './ChatFile';
+import { MediaComposer } from './MediaComposer';
 import { ReportDialog } from './ReportDialog';
 import { useChat } from './ChatProvider';
 
@@ -101,6 +103,19 @@ export function ChatThread({ matchId }: { matchId: string }) {
       await engine.send(matchId, text);
     } catch (error) {
       fail(error);
+    }
+    await reload();
+  };
+
+  /** Photo and voice-note failures show on the item, with Try again, like a message. */
+  const sendFile = async (file: { photo: PhotoFile } | { voice: VoiceFile }) => {
+    if (!engine) return;
+    setProblem(undefined);
+    try {
+      if ('photo' in file) await engine.sendPhoto(matchId, file.photo);
+      else await engine.sendVoice(matchId, file.voice);
+    } catch (error) {
+      if (error instanceof ChatUnavailable) setGone(true);
     }
     await reload();
   };
@@ -217,13 +232,33 @@ export function ChatThread({ matchId }: { matchId: string }) {
             <li
               key={item.id}
               className={
-                item.kind === 'message' && item.from === 'me'
+                (item.kind === 'message' || item.kind === 'photo' || item.kind === 'voice') &&
+                item.from === 'me'
                   ? 'flex justify-end'
                   : 'flex justify-start'
               }
             >
               {item.kind === 'card' ? (
                 cardLine(item)
+              ) : (item.kind === 'photo' || item.kind === 'voice') && engine ? (
+                <div
+                  className="max-w-[80%] rounded-2xl px-3 py-2"
+                  style={{ backgroundColor: 'var(--color-bg-muted)', color: 'var(--color-text)' }}
+                >
+                  <ChatFile engine={engine} matchId={matchId} item={item} name={name} />
+                  <p className="mt-1 text-xs">
+                    <time dateTime={item.sentAt}>{time(item.sentAt)}</time>
+                    {item.status === 'sending' ? ` · ${CHAT_COPY.sending}` : null}
+                  </p>
+                  {item.status === 'failed' ? (
+                    <p className="mt-1 text-sm" role="alert">
+                      {CHAT_COPY.failed}{' '}
+                      <Button variant="secondary" size="sm" onClick={() => void retry(item.id)}>
+                        {CHAT_COPY.tryAgain}
+                      </Button>
+                    </p>
+                  ) : null}
+                </div>
               ) : item.kind === 'message' ? (
                 <div
                   className="max-w-[80%] rounded-2xl px-3 py-2"
@@ -344,6 +379,11 @@ export function ChatThread({ matchId }: { matchId: string }) {
           }}
         />
       ) : null}
+      <MediaComposer
+        disabled={state !== 'ready'}
+        onSendPhoto={(photo) => sendFile({ photo })}
+        onSendVoice={(voice) => sendFile({ voice })}
+      />
       <form
         className="flex items-end gap-2"
         onSubmit={(e) => {

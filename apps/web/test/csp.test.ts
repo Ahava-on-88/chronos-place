@@ -20,6 +20,10 @@ describe('buildCsp (ADR-0017, TASKS M1.9)', () => {
     expect(directive(dev, 'script-src')).toContain("'unsafe-eval'");
   });
 
+  it('plays voice notes only from the app and decrypted blobs', () => {
+    expect(directive(csp, 'media-src')).toBe("media-src 'self' blob:");
+  });
+
   it('loads images from the app and the media store only', () => {
     expect(directive(csp, 'img-src')).toBe("img-src 'self' data: blob: https://media.example");
     expect(directive(csp, 'img-src')).not.toMatch(/ https:( |$)/);

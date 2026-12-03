@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import config, { CAMERA_ROUTE } from '../next.config';
+import config, { CAMERA_ROUTE, CHAT_ROUTE } from '../next.config';
 
 interface HeaderRule {
   source: string;
@@ -11,7 +11,8 @@ async function headerFor(path: string, key: string): Promise<string | undefined>
   const rules = ((await config.headers?.()) ?? []) as HeaderRule[];
   let value: string | undefined;
   for (const rule of rules) {
-    const matches = rule.source === '/(.*)' || rule.source === path;
+    const pattern = new RegExp(`^${rule.source.replace(/:\w+/g, '[^/]+')}$`);
+    const matches = rule.source === '/(.*)' || pattern.test(path);
     if (!matches) continue;
     const header = rule.headers.find((h) => h.key === key);
     if (header) value = header.value;
@@ -28,7 +29,17 @@ describe('camera permission (ADR-0017, ADR-0022)', () => {
     }
   });
 
-  it('never opens the microphone or location', async () => {
+  it('opens the microphone in a chat only, for voice notes', async () => {
+    expect(CHAT_ROUTE).toBe('/chat/:matchId');
+    expect(await headerFor('/chat/abc', 'Permissions-Policy')).toBe(
+      'camera=(), microphone=(self), geolocation=()',
+    );
+    for (const path of ['/chat', '/chat/a/b', '/feed', '/matches']) {
+      expect(await headerFor(path, 'Permissions-Policy')).toContain('microphone=()');
+    }
+  });
+
+  it('never opens the microphone or location elsewhere', async () => {
     for (const path of ['/verify', '/feed']) {
       expect(await headerFor(path, 'Permissions-Policy')).toContain(
         'microphone=(), geolocation=()',

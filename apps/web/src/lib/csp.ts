@@ -24,6 +24,8 @@ export function buildCsp({ nonce, storage, development = false }: CspOptions): s
     "style-src 'self' 'unsafe-inline'",
     // The app and the media store only: no other site can be loaded as an image.
     `img-src 'self' data: blob:${extra}`,
+    // Voice notes play from blob: URLs made on the device after decrypting (ADR-0032).
+    "media-src 'self' blob:",
     "font-src 'self'",
     `connect-src 'self'${extra}`,
     "object-src 'none'",
