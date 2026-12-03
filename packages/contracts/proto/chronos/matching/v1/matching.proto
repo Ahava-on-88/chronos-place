@@ -44,6 +44,13 @@ service MatchingService {
   // nobody the viewer already liked or passed, and nobody they have ever matched with. Keeps the
   // order given. Caller: discovery.
   rpc FilterCandidates(FilterCandidatesRequest) returns (FilterCandidatesResponse);
+  // The member's matches that have ended (unmatched or blocked, either way), most recently ended
+  // first, so they can still report the other person (ADR-0031 i). Never says who ended a match or
+  // why. Caller: profile (which adds first names for the gateway, as with blocked members).
+  rpc ListPastMatches(ListPastMatchesRequest) returns (ListPastMatchesResponse);
+  // One of the member's matches, active or ended: who it is or was with. For reports only
+  // (ADR-0031 i). NOT_FOUND unless the match is theirs. Caller: gateway.
+  rpc GetReportableMatch(GetReportableMatchRequest) returns (GetReportableMatchResponse);
 }
 
 message LikeRequest {
@@ -150,4 +157,30 @@ message FilterCandidatesRequest {
 message FilterCandidatesResponse {
   // The candidates discovery may offer, in the order given.
   repeated string account_ids = 1;
+}
+
+// An ended match: the id and the other member only. No end time or reason (ADR-0031 i).
+message PastMatch {
+  string match_id = 1;
+  string other_account_id = 2;
+  // Pass as page_token to get the past matches after this one.
+  string cursor = 3;
+}
+message ListPastMatchesRequest {
+  string account_id = 1;
+  // 1 to 100; 0 means 50.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+message ListPastMatchesResponse {
+  repeated PastMatch past_matches = 1;
+  string next_page_token = 2;
+}
+
+message GetReportableMatchRequest {
+  string account_id = 1;
+  string match_id = 2;
+}
+message GetReportableMatchResponse {
+  string other_account_id = 1;
 }

@@ -5,6 +5,7 @@ import {
   loadPackageDefinition,
   Metadata,
   type ServiceError,
+  status,
 } from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
 
@@ -20,11 +21,24 @@ export interface BlockVisibility {
   ): Promise<string[]>;
   /** Whom the member has blocked, from matching itself (M3.5). Throws if matching cannot say. */
   blockedBy(blockerId: string): Promise<string[]>;
+  /**
+   * The member's ended matches, most recently ended first, from matching itself (ADR-0031 i).
+   * Throws if matching cannot say.
+   */
+  pastMatches(accountId: string, pageSize: number, pageToken: string): Promise<PastMatchPage>;
   close?(): void;
+}
+
+export interface PastMatchPage {
+  matches: { matchId: string; otherAccountId: string; cursor: string }[];
+  nextPageToken: string;
 }
 
 /** Matching did not answer: the caller is told so, never given an empty list as if it were true. */
 export class MatchingUnavailable extends Error {}
+
+/** Matching refused the page token (INVALID_ARGUMENT). */
+export class BadPageToken extends Error {}
 
 const MATCHING_PROTO = fileURLToPath(
   import.meta.resolve('@chronos/contracts/proto/chronos/matching/v1/matching.proto'),
@@ -43,7 +57,12 @@ type Unary = (
  * never be bypassed because a service is down (fail closed).
  */
 export class MatchingVisibility implements BlockVisibility {
-  readonly #client: { filterVisible: Unary; listBlocked: Unary; close: () => void };
+  readonly #client: {
+    filterVisible: Unary;
+    listBlocked: Unary;
+    listPastMatches: Unary;
+    close: () => void;
+  };
 
   constructor(
     address: string,
@@ -63,6 +82,7 @@ export class MatchingVisibility implements BlockVisibility {
     this.#client = new pkg.chronos.matching.v1.MatchingService(address, channelCredentials) as {
       filterVisible: Unary;
       listBlocked: Unary;
+      listPastMatches: Unary;
       close: () => void;
     };
   }
@@ -80,6 +100,32 @@ export class MatchingVisibility implements BlockVisibility {
           }
           const blocked = (response as { blocked?: { accountId: string }[] }).blocked ?? [];
           resolve(blocked.map((b) => b.accountId));
+        },
+      );
+    });
+  }
+
+  pastMatches(accountId: string, pageSize: number, pageToken: string): Promise<PastMatchPage> {
+    return new Promise((resolve, reject) => {
+      this.#client.listPastMatches(
+        { accountId, pageSize, pageToken },
+        new Metadata(),
+        { deadline: new Date(Date.now() + TIMEOUT_MS) },
+        (error, response) => {
+          if (error) {
+            // A bad page token is the caller's mistake, not matching being down.
+            reject(
+              error.code === status.INVALID_ARGUMENT
+                ? new BadPageToken()
+                : new MatchingUnavailable(),
+            );
+            return;
+          }
+          const r = response as {
+            pastMatches?: { matchId: string; otherAccountId: string; cursor: string }[];
+            nextPageToken?: string;
+          };
+          resolve({ matches: r.pastMatches ?? [], nextPageToken: r.nextPageToken ?? '' });
         },
       );
     });

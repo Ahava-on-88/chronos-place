@@ -35,6 +35,12 @@ Status: Accepted (2026-12-01; the product owner approved the plan, the severitie
   - Reports about an erased member are kept as safety records, pending counsel.
   - **How long reports and evidence are kept is open with counsel** (Dumisani).
 - **h. The old `report(input: ReportInput)` field is replaced.** Its plaintext `note` would have sent free text to the server. Nothing used it.
+- **i. Reporting after a match ends** (approved 2026-12-03).
+  - A member can report anyone they have matched with, after an unmatch or a block either way, with no time limit, until either account is erased. Someone can't escape a report by unmatching or blocking first.
+  - Matching already keeps ended matches. `GetReportableMatch` (gateway only) finds one whether it is active or ended. `ListPastMatches` lists ended ones, most recently ended first, for profile only: profile adds first names through `ListPastMatchNames` and never takes ids from its caller, as with blocked members.
+  - The app's "Past matches" section shows first names only, no photos, and never says who ended a match or why. Approved wording: "Past matches", "This match has ended.", "Report", and on the read-only chat "This match has ended. You can still report {name}."
+  - The ended chat opens read-only with the history on that device, so evidence can still be chosen. Nothing can be sent.
+  - Someone who blocked a member still appears, by first name, in that member's past matches. The member already knew the name; this is the cost of letting them report.
 
 ## Consequences
 - Moderators can read only what a reporter chose to send, and only in M5.
