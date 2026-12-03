@@ -138,8 +138,32 @@ export const OPERATIONS = {
     "text": "query BlockedMembers {\n  blockedMembers {\n    accountId\n    displayName\n    blockedAt\n  }\n}"
   },
   "SetArea": {
-    "hash": "d0e6230d38f45e05df80385421f7eb8bd8fa7c5fc01bae635e592ee4188b35c5",
-    "text": "mutation SetArea($location: LocationInput!) {\n  updateProfile(input: {location: $location}) {\n    id\n    sharesDistance\n  }\n}"
+    "hash": "12b4fbf5ee0e48cc97bcdd45220ee2ff8c0bdcbf563fd620dd83d05d9e4e8c1e",
+    "text": "mutation SetArea($location: LocationInput!) {\n  updateProfile(input: { location: $location }) {\n    id\n    sharesDistance\n  }\n}"
+  },
+  "PublishChatKeys": {
+    "hash": "28ad859325951ae0d3d9c5829a8199b200aa153e18309a5938542cdcbeda2b03",
+    "text": "mutation PublishChatKeys($input: ChatKeysInput!) {\n  publishChatKeys(input: $input) {\n    deviceId\n    oneTimeKeyCount\n    replaced\n  }\n}"
+  },
+  "ClaimChatKeys": {
+    "hash": "92b66bef76c51c90a81df66333d239c7bf4842609262c5070a5b0a38c3e3433e",
+    "text": "mutation ClaimChatKeys($matchId: ID!) {\n  claimChatKeys(matchId: $matchId) {\n    deviceId\n    identityKey\n    signingKey\n    oneTimeKey {\n      keyId\n      publicKey\n      signature\n    }\n    fallbackKey {\n      keyId\n      publicKey\n      signature\n    }\n  }\n}"
+  },
+  "SendChatEnvelope": {
+    "hash": "6ad1a7f3997cadfeb3aa7692cfec8237d0082448d2e710340d4682380f371346",
+    "text": "mutation SendChatEnvelope($input: ChatEnvelopeInput!) {\n  sendChatEnvelope(input: $input) {\n    id\n    sentAt\n  }\n}"
+  },
+  "ChatEnvelopes": {
+    "hash": "24577c30a34026f4ef0f3f23bf90cff94637ae10ba7cdc2d2f2a52989841f47c",
+    "text": "query ChatEnvelopes($deviceId: ID!, $after: String) {\n  chatEnvelopes(deviceId: $deviceId, after: $after) {\n    edges {\n      node {\n        id\n        matchId\n        senderDeviceId\n        kind\n        ciphertext\n        sentAt\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}"
+  },
+  "AckChatEnvelopes": {
+    "hash": "cf37391a65fac3eec05c12fca51f1a6a8de7a04ede040261d5975e224291d8d5",
+    "text": "mutation AckChatEnvelopes($deviceId: ID!, $envelopeIds: [ID!]!) {\n  ackChatEnvelopes(deviceId: $deviceId, envelopeIds: $envelopeIds)\n}"
+  },
+  "ChatWaiting": {
+    "hash": "5916bbd49325e941dcc6c0ec24ddf6db32c21343619ef01f2ef3431222960838",
+    "text": "subscription ChatWaiting {\n  chatWaiting\n}"
   }
 } as const;
 
