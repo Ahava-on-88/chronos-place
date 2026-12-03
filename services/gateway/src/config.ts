@@ -42,6 +42,24 @@ export const gatewayConfig = {
     .string()
     .regex(/^[A-Za-z0-9.-]+:\d{1,5}$/)
     .default('127.0.0.1:50058'),
+  /** host:port of the moderation service's gRPC API: report intake (M4.5). */
+  MODERATION_GRPC_ADDRESS: z
+    .string()
+    .regex(/^[A-Za-z0-9.-]+:\d{1,5}$/)
+    .default('127.0.0.1:50059'),
+  /**
+   * The moderation key apps seal report evidence to (ADR-0031 b): its id, and the X25519 public key
+   * in unpadded base64 (from `pnpm --filter @chronos/chat-crypto moderation:keygen`). Public, not a
+   * secret. Required outside development; without it, reports go without evidence.
+   */
+  MODERATION_KEY_ID: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,64}$/)
+    .optional(),
+  MODERATION_PUBLIC_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]{43}$/)
+    .optional(),
   /**
    * Origins whose pages may open the chat WebSocket (ADR-0029 g), comma-separated. Browsers send
    * cookies with a WebSocket from any site, so any other Origin is refused. Required outside
