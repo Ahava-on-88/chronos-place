@@ -179,4 +179,3 @@ export function sealReportEvidence(publicKey, plaintext, reportId) {
   const key = hash(publicKey + reportId);
   return plaintext.map((b, i) => b ^ key.charCodeAt(i % key.length));
 }
-

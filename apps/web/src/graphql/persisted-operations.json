@@ -30,6 +30,7 @@
   "c142b09d052c4f042ecd899f5d527e25803762f79281cb4f5e686bad47ed741d": "mutation Pass($accountId: ID!) {\n  pass(accountId: $accountId)\n}",
   "efcd2af24b6366871b0fa75406ee3122a2db047e3ffb7175b664d9d0530e1e94": "mutation Block($accountId: ID!) {\n  block(accountId: $accountId)\n}",
   "6377e8950bce1f699f476863e265a94c9ce104af955ad3fd2cda2dabc4002a07": "mutation Unblock($accountId: ID!) {\n  unblock(accountId: $accountId)\n}",
+  "da4c90ed1c34dafbd845dec50eaac6aa0c7b7d92c826fba70444f9025391b781": "query PastMatches($first: Int, $after: String) {\n  pastMatches(first: $first, after: $after) {\n    edges {\n      cursor\n      node {\n        id\n        displayName\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}",
   "ed74381c4ba628cdcb274e5b0c4063b3dbb88b984ccc621ba474ccb8cc865234": "query Matches($first: Int, $after: String) {\n  matches(first: $first, after: $after) {\n    edges {\n      node {\n        id\n        matchedAt\n        profile {\n          id\n          displayName\n          age\n          photos {\n            id\n            url\n          }\n        }\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}",
   "93cf5cca183922452e172d4c0a40bb350bbc17cca499ea0493b8dfdeefcaf1a1": "mutation Unmatch($matchId: ID!) {\n  unmatch(matchId: $matchId)\n}",
   "30bdf63a1ac1654774656f45e311d948d1f27c7ca2311a440f4636820991d1a0": "query BlockedMembers {\n  blockedMembers {\n    accountId\n    displayName\n    blockedAt\n  }\n}",
