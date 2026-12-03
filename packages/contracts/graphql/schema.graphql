@@ -32,6 +32,12 @@ type Query {
   "The key to seal report evidence to (ADR-0031)."
   moderationKey: ModerationKey!
   """
+  Matches that have ended, most recently ended first, so the member can still report the other
+  person (ADR-0031 i). First names only, no photos, and never who ended a match or why. Signing in
+  is enough. At most 100 per page.
+  """
+  pastMatches(first: Int = 50, after: String): PastMatchConnection!
+  """
   Encrypted chat messages waiting for the member's device, oldest first (ADR-0029). At most 100
   per page. Messages from a member the viewer can no longer hear from are left out. Needs a passed
   selfie check.
@@ -497,6 +503,23 @@ type MatchConnection {
   pageInfo: PageInfo!
 }
 
+type PastMatch {
+  "The match's id: report(input: { matchId }) takes it, and the chat page opens read-only."
+  id: ID!
+  "First name only (approved 2026-12-03). Null if the other member has no profile any more."
+  displayName: String
+}
+
+type PastMatchEdge {
+  cursor: String!
+  node: PastMatch!
+}
+
+type PastMatchConnection {
+  edges: [PastMatchEdge!]!
+  pageInfo: PageInfo!
+}
+
 type BlockedMember {
   accountId: ID!
   "First name only, shown to the member who did the block (M3.5, approved). Null without a profile."
@@ -600,7 +623,7 @@ enum ReportStatus {
 input ReportInput {
   "A UUID chosen by the app; the evidence is sealed with it, and a repeat returns the first report."
   id: ID!
-  "The match the report is about."
+  "The match the report is about: a current match, or one from pastMatches (ADR-0031 i)."
   matchId: ID!
   category: ReportCategory!
   "Sealed evidence: the chosen messages and the note, never sent in the clear."
