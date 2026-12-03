@@ -52,6 +52,12 @@ export interface ChatCrypto {
   sessionFromPickle(pickled: string, key: Uint8Array): ChatSession;
   preKeyIdentityKey(preKeyMessage: Uint8Array): string;
   verifySignature(signingKey: string, message: string, signature: string): boolean;
+  /** Seals a report's evidence to the moderation key, bound to the report id (ADR-0031). */
+  sealReportEvidence(
+    moderationPublicKey: string,
+    plaintext: Uint8Array,
+    reportId: string,
+  ): Uint8Array;
 }
 
 /** Olm message types, as the module numbers them. */

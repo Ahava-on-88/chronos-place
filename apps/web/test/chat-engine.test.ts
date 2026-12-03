@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChatItem } from '../src/lib/chat/engine';
 import { ChatEngine, ONE_TIME_KEYS_TARGET } from '../src/lib/chat/engine';
 import { ChatUnavailable } from '../src/lib/chat/api';
+import { decodePayload, encodePayload } from '../src/lib/chat/message';
 import { MemoryStore } from '../src/lib/chat/store';
 import { ChatVault } from '../src/lib/chat/vault';
 import { fakeChatCrypto } from './support/fake-chat-crypto';
@@ -31,7 +32,13 @@ function setup() {
 }
 
 const texts = (items: ChatItem[]) =>
-  items.map((i) => (i.kind === 'message' ? `${i.from}:${i.body}` : i.kind));
+  items.map((i) =>
+    i.kind === 'message'
+      ? `${i.from}:${i.body}`
+      : i.kind === 'card'
+        ? `${i.from}:card-${i.shared ? 'shared' : 'stopped'}`
+        : i.kind,
+  );
 
 describe('ChatEngine', () => {
   it('publishes a signed device once, with one-time keys', async () => {
@@ -230,5 +237,40 @@ describe('ChatVault', () => {
     await vault.destroy();
     expect(store.raw().size).toBe(0);
     expect(await new ChatVault(store).pickleKey()).not.toEqual(key);
+  });
+});
+
+describe('health card messages (M4.4)', () => {
+  it('tells the match a card was shared and then stopped, as pointers only', async () => {
+    const { relay, thandi, kagiso } = setup();
+    await kagiso.engine.ready();
+    await thandi.engine.sendCard(MATCH, true);
+    await kagiso.engine.sync();
+    await thandi.engine.sendCard(MATCH, false);
+    await kagiso.engine.sync();
+    expect(texts(await kagiso.engine.history(MATCH))).toEqual([
+      'them:card-shared',
+      'them:card-stopped',
+    ]);
+    expect(texts(await thandi.engine.history(MATCH))).toEqual([
+      'me:card-shared',
+      'me:card-stopped',
+    ]);
+    expect(relay.envelopes).toHaveLength(0);
+  });
+
+  it('can never carry health information: anything beyond the pointer is refused', () => {
+    const base = {
+      v: 1,
+      type: 'card-shared',
+      id: crypto.randomUUID(),
+      sentAt: new Date().toISOString(),
+    } as const;
+    expect(decodePayload(encodePayload(base))).toEqual(base);
+    for (const extra of [{ conditions: ['x'] }, { note: 'x' }, { scope: 'FULL' }, { body: 'x' }])
+      expect(
+        decodePayload(new TextEncoder().encode(JSON.stringify({ ...base, ...extra }))),
+      ).toBeUndefined();
+    expect(() => encodePayload({ ...base, ...{ note: 'x' } } as never)).toThrow();
   });
 });

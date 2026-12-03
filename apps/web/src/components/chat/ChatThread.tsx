@@ -4,17 +4,23 @@
  * One chat with a match (M4.3). Messages are decrypted on this device only; the list is a live
  * region so screen readers hear new messages, and every control has a visible label.
  */
-import { gql, useQuery } from '@apollo/client';
+import { gql, useMutation, useQuery } from '@apollo/client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { ChatUnavailable } from '@/lib/chat/api';
 import type { ChatItem } from '@/lib/chat/engine';
 import { MAX_TEXT_LENGTH } from '@/lib/chat/message';
+import { ConfirmDialog } from '@/components/discovery/ConfirmDialog';
+import { messageOf } from '@/lib/graphql-errors';
 import { CHAT_COPY } from './chat-copy';
+import { HealthCardDialog } from './HealthCardDialog';
+import { ReportDialog } from './ReportDialog';
 import { useChat } from './ChatProvider';
 
 const MATCHES = gql(OPERATIONS.Matches.text);
+const SHARE = gql(OPERATIONS.ShareHealthCard.text);
+const REVOKE = gql(OPERATIONS.RevokeHealthShare.text);
 const muted = { color: 'var(--color-text-muted)' };
 
 const time = (iso: string) =>
@@ -27,7 +33,7 @@ const time = (iso: string) =>
 export function ChatThread({ matchId }: { matchId: string }) {
   const { state, engine, version, setViewing } = useChat();
   const { data, loading } = useQuery<{
-    matches: { edges: { node: { id: string; profile: { displayName: string } } }[] };
+    matches: { edges: { node: { id: string; profile: { id: string; displayName: string } } }[] };
   }>(MATCHES, { fetchPolicy: 'network-only', variables: { first: 50 } });
   const match = data?.matches.edges.find((e) => e.node.id === matchId)?.node;
   const name = match?.profile.displayName ?? '';
@@ -35,7 +41,14 @@ export function ChatThread({ matchId }: { matchId: string }) {
   const [draft, setDraft] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const [gone, setGone] = useState(false);
+  const [dialog, setDialog] = useState<'share' | 'stop' | 'view' | 'report' | undefined>();
+  const [reported, setReported] = useState<'kept' | 'blocked' | undefined>();
+  const [scope, setScope] = useState<'CONDITIONS_ONLY' | 'FULL'>('CONDITIONS_ONLY');
+  const [cardError, setCardError] = useState<string | undefined>();
+  const [share, sharing] = useMutation(SHARE);
+  const [revoke, revoking] = useMutation(REVOKE);
   const inputId = useId();
+  const scopeName = useId();
   const end = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
@@ -57,6 +70,8 @@ export function ChatThread({ matchId }: { matchId: string }) {
     end.current?.scrollIntoView({ block: 'end' });
   }, [items.length]);
 
+  // After "Report and block" the chat is gone; the thank-you stays.
+  if (reported === 'blocked') return <p role="status">{CHAT_COPY.reportDone}</p>;
   if (loading && !data)
     return (
       <p role="status" style={muted}>
@@ -100,9 +115,96 @@ export function ChatThread({ matchId }: { matchId: string }) {
     await reload();
   };
 
+  const cards = items.filter((i) => i.kind === 'card');
+  const lastMine = cards.filter((c) => c.from === 'me').at(-1);
+  const lastTheirs = cards.filter((c) => c.from === 'them').at(-1);
+  const sharingNow = lastMine?.shared === true && lastMine.status !== 'failed';
+
+  /** Grant (or revoke) through the Disclosure Service first; the chat line only points to it. */
+  const changeShare = async (shared: boolean) => {
+    if (!engine) return;
+    setCardError(undefined);
+    try {
+      if (shared) await share({ variables: { matchId, scope } });
+      else await revoke({ variables: { accountId: match.profile.id } });
+    } catch (error) {
+      setCardError(messageOf(error));
+      return;
+    }
+    setDialog(undefined);
+    try {
+      await engine.sendCard(matchId, shared);
+    } catch (error) {
+      fail(error);
+    }
+    await reload();
+  };
+
+  const cardLine = (item: Extract<ChatItem, { kind: 'card' }>) => {
+    if (item.from === 'me' && !item.shared) return null;
+    const text =
+      item.from === 'me'
+        ? CHAT_COPY.youShared(name)
+        : item.shared
+          ? CHAT_COPY.theyShared(name)
+          : CHAT_COPY.theyStopped(name);
+    return (
+      <div className="w-full text-center text-sm" style={muted}>
+        <p>{text}</p>
+        {item.status === 'failed' ? (
+          <p role="alert">
+            {CHAT_COPY.failed}{' '}
+            <Button variant="secondary" size="sm" onClick={() => void retry(item.id)}>
+              {CHAT_COPY.tryAgain}
+            </Button>
+          </p>
+        ) : null}
+        {item.from === 'them' && item.shared && item === lastTheirs ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-1"
+            onClick={() => {
+              setDialog('view');
+            }}
+          >
+            {CHAT_COPY.viewCard}
+          </Button>
+        ) : null}
+        {item.from === 'me' && item === lastMine && sharingNow ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mt-1"
+            onClick={() => {
+              setCardError(undefined);
+              setDialog('stop');
+            }}
+          >
+            {CHAT_COPY.stopSharing}
+          </Button>
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <div className="flex h-full flex-col gap-3">
-      <h1 className="text-xl font-semibold">{CHAT_COPY.header(name)}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{CHAT_COPY.header(name)}</h1>
+        {engine ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setDialog('report');
+            }}
+          >
+            {CHAT_COPY.report}
+          </Button>
+        ) : null}
+      </div>
+      {reported === 'kept' ? <p role="status">{CHAT_COPY.reportDone}</p> : null}
       <p className="text-sm" style={muted}>
         {CHAT_COPY.history}
       </p>
@@ -120,7 +222,9 @@ export function ChatThread({ matchId }: { matchId: string }) {
                   : 'flex justify-start'
               }
             >
-              {item.kind === 'message' ? (
+              {item.kind === 'card' ? (
+                cardLine(item)
+              ) : item.kind === 'message' ? (
                 <div
                   className="max-w-[80%] rounded-2xl px-3 py-2"
                   style={{
@@ -158,6 +262,88 @@ export function ChatThread({ matchId }: { matchId: string }) {
         </ol>
       </div>
       {problem ? <p role="alert">{problem}</p> : null}
+      {state === 'ready' && !sharingNow ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            setCardError(undefined);
+            setDialog('share');
+          }}
+        >
+          {CHAT_COPY.shareCard}
+        </Button>
+      ) : null}
+      <ConfirmDialog
+        open={dialog === 'share'}
+        message={CHAT_COPY.shareConfirm(name)}
+        confirmLabel={CHAT_COPY.share}
+        confirmVariant="primary"
+        busy={sharing.loading}
+        error={cardError}
+        onConfirm={() => void changeShare(true)}
+        onCancel={() => {
+          setDialog(undefined);
+        }}
+      >
+        <fieldset className="mt-4 space-y-2">
+          <legend className="sr-only">{CHAT_COPY.shareCard}</legend>
+          {(
+            [
+              ['CONDITIONS_ONLY', CHAT_COPY.scopeConditions],
+              ['FULL', CHAT_COPY.scopeFull],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="touch-target flex items-center gap-2">
+              <input
+                type="radio"
+                name={scopeName}
+                value={value}
+                checked={scope === value}
+                onChange={() => {
+                  setScope(value);
+                }}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={dialog === 'stop'}
+        message={CHAT_COPY.stopConfirm(name)}
+        confirmLabel={CHAT_COPY.stopSharing}
+        busy={revoking.loading}
+        error={cardError}
+        onConfirm={() => void changeShare(false)}
+        onCancel={() => {
+          setDialog(undefined);
+        }}
+      />
+      {dialog === 'report' && engine ? (
+        <ReportDialog
+          matchId={matchId}
+          name={name}
+          engine={engine}
+          items={items}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+          onDone={(blocked) => {
+            setDialog(undefined);
+            setReported(blocked ? 'blocked' : 'kept');
+          }}
+        />
+      ) : null}
+      {dialog === 'view' ? (
+        <HealthCardDialog
+          accountId={match.profile.id}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+        />
+      ) : null}
       <form
         className="flex items-end gap-2"
         onSubmit={(e) => {

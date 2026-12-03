@@ -5,7 +5,7 @@
  * The native modal dialog keeps keyboard focus inside and closes on Escape; focus starts on
  * Cancel, the safe choice, and returns to where it was.
  */
-import { useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
 
 export interface ConfirmDialogProps {
@@ -16,6 +16,10 @@ export interface ConfirmDialogProps {
   error?: string | undefined;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Choices shown under the message (the health card scope). */
+  children?: ReactNode;
+  /** Destructive by default; sharing uses the primary style. */
+  confirmVariant?: 'destructive' | 'primary';
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
@@ -50,6 +54,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       <p id={messageId} className="text-base">
         {props.message}
       </p>
+      {props.children}
       {props.error ? (
         <p
           role="alert"
@@ -63,7 +68,11 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         <Button variant="secondary" onClick={props.onCancel}>
           Cancel
         </Button>
-        <Button variant="destructive" isLoading={props.busy === true} onClick={props.onConfirm}>
+        <Button
+          variant={props.confirmVariant ?? 'destructive'}
+          isLoading={props.busy === true}
+          onClick={props.onConfirm}
+        >
           {props.confirmLabel}
         </Button>
       </div>

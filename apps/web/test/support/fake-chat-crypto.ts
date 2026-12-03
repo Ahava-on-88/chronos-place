@@ -253,6 +253,13 @@ export const fakeChatCrypto: ChatCrypto = {
     if (!wire.pre) throw new Error('invalid message');
     return wire.pre.identity;
   },
+  // TEST ONLY: a reversible scramble standing in for HPKE, so tests can see the bytes aren't plain.
+  sealReportEvidence: (publicKey, plaintext, reportId) => {
+    const key = createHash('sha256')
+      .update(publicKey + reportId)
+      .digest();
+    return new Uint8Array(plaintext.map((b, i) => b ^ (key[i % key.length] ?? 0)));
+  },
   verifySignature: (signingKey, message, signature) => {
     try {
       return verify(
