@@ -126,6 +126,35 @@ export class MatchingController {
     return { match: { ...match, cursor: '' } };
   }
 
+  /** Ended matches, most recently ended first, for reports (ADR-0031 i). Caller: profile. */
+  @GrpcMethod(SERVICE, 'ListPastMatches')
+  async listPastMatches(request: unknown): Promise<object> {
+    const { accountId, pageSize, pageToken } = parse(schemas.page, request);
+    const size = pageSize === 0 ? DEFAULT_PAGE : Math.min(pageSize, MAX_PAGE);
+    const after = pageToken === '' ? undefined : decode(pageToken);
+    const rows = await this.#runtime.store.listPastMatches(
+      accountId,
+      size + 1,
+      after && { endedAt: after.createdAt, id: after.id },
+    );
+    const page = rows.slice(0, size).map((m) => ({
+      matchId: m.matchId,
+      otherAccountId: m.otherAccountId,
+      cursor: encode({ t: m.endedAt.toISOString(), id: m.matchId }),
+    }));
+    const last = page.at(-1);
+    return { pastMatches: page, nextPageToken: rows.length > size && last ? last.cursor : '' };
+  }
+
+  /** A match of the member's, active or ended: only to file a report (ADR-0031 i). */
+  @GrpcMethod(SERVICE, 'GetReportableMatch')
+  async getReportableMatch(request: unknown): Promise<object> {
+    const { accountId, matchId } = parse(schemas.unmatch, request);
+    const other = await this.#runtime.store.reportableMatch(accountId, matchId);
+    if (!other) throw new DomainError('not_found', MATCH_NOT_FOUND);
+    return { otherAccountId: other };
+  }
+
   @GrpcMethod(SERVICE, 'ListBlocked')
   async listBlocked(request: unknown): Promise<object> {
     const { accountId } = parse(schemas.account, request);
