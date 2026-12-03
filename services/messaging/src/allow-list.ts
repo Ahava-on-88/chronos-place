@@ -12,5 +12,7 @@ export const MESSAGING_ALLOW_LIST: AllowList = {
     SendEnvelope: ['gateway'],
     ListEnvelopes: ['gateway'],
     AckEnvelopes: ['gateway'],
+    CreateAttachmentUpload: ['gateway'],
+    GetAttachmentLink: ['gateway'],
   },
 };
