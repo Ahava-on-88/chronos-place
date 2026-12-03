@@ -423,6 +423,22 @@ mutation AckChatEnvelopes($deviceId: ID!, $envelopeIds: [ID!]!) {
   ackChatEnvelopes(deviceId: $deviceId, envelopeIds: $envelopeIds)
 }
 
+# Chat photos and voice notes (ADR-0032): the links carry ciphertext only; keys stay in messages.
+mutation CreateChatAttachmentUpload($matchId: ID!, $kind: ChatAttachmentKind!, $byteLength: Int!) {
+  createChatAttachmentUpload(matchId: $matchId, kind: $kind, byteLength: $byteLength) {
+    attachmentId
+    uploadUrl
+    expiresAt
+  }
+}
+
+query ChatAttachmentLink($attachmentId: ID!) {
+  chatAttachmentLink(attachmentId: $attachmentId) {
+    url
+    expiresAt
+  }
+}
+
 subscription ChatWaiting {
   chatWaiting
 }

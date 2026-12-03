@@ -28,7 +28,40 @@ const card = z.strictObject({
   sentAt: z.iso.datetime(),
 });
 
-export const payloadSchema = z.discriminatedUnion('type', [text, card]);
+const b64 = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/);
+const file = {
+  v: z.literal(1),
+  id: z.uuid(),
+  sentAt: z.iso.datetime(),
+  attachmentId: z.uuid(),
+  /** AES-256-GCM key, IV and ciphertext hash (ADR-0032 a). */
+  key: b64(44),
+  iv: b64(16),
+  sha256: b64(44),
+};
+/** A photo (M4.3 media): re-saved as JPEG on the sender's device, metadata removed. */
+const photo = z.strictObject({
+  ...file,
+  type: z.literal('photo'),
+  width: z.number().int().min(1).max(4096),
+  height: z.number().int().min(1).max(4096),
+});
+/** A voice note: at most 2 minutes. */
+const voice = z.strictObject({
+  ...file,
+  type: z.literal('voice'),
+  seconds: z.number().min(0).max(121),
+  mime: z
+    .string()
+    .regex(/^audio\/[a-z0-9.+-]+(;\s*codecs=[a-z0-9.,"]+)?$/i)
+    .max(60),
+});
+
+export const payloadSchema = z.discriminatedUnion('type', [text, card, photo, voice]);
 export type Payload = z.infer<typeof payloadSchema>;
 
 export const encodePayload = (payload: Payload): Uint8Array =>
