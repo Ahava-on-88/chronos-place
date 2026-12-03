@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/discovery/ConfirmDialog';
 import { messageOf } from '@/lib/graphql-errors';
 import { CHAT_COPY } from './chat-copy';
 import { HealthCardDialog } from './HealthCardDialog';
+import { ReportDialog } from './ReportDialog';
 import { useChat } from './ChatProvider';
 
 const MATCHES = gql(OPERATIONS.Matches.text);
@@ -40,7 +41,8 @@ export function ChatThread({ matchId }: { matchId: string }) {
   const [draft, setDraft] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const [gone, setGone] = useState(false);
-  const [dialog, setDialog] = useState<'share' | 'stop' | 'view' | undefined>();
+  const [dialog, setDialog] = useState<'share' | 'stop' | 'view' | 'report' | undefined>();
+  const [reported, setReported] = useState<'kept' | 'blocked' | undefined>();
   const [scope, setScope] = useState<'CONDITIONS_ONLY' | 'FULL'>('CONDITIONS_ONLY');
   const [cardError, setCardError] = useState<string | undefined>();
   const [share, sharing] = useMutation(SHARE);
@@ -68,6 +70,8 @@ export function ChatThread({ matchId }: { matchId: string }) {
     end.current?.scrollIntoView({ block: 'end' });
   }, [items.length]);
 
+  // After "Report and block" the chat is gone; the thank-you stays.
+  if (reported === 'blocked') return <p role="status">{CHAT_COPY.reportDone}</p>;
   if (loading && !data)
     return (
       <p role="status" style={muted}>
@@ -186,7 +190,21 @@ export function ChatThread({ matchId }: { matchId: string }) {
 
   return (
     <div className="flex h-full flex-col gap-3">
-      <h1 className="text-xl font-semibold">{CHAT_COPY.header(name)}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{CHAT_COPY.header(name)}</h1>
+        {engine ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setDialog('report');
+            }}
+          >
+            {CHAT_COPY.report}
+          </Button>
+        ) : null}
+      </div>
+      {reported === 'kept' ? <p role="status">{CHAT_COPY.reportDone}</p> : null}
       <p className="text-sm" style={muted}>
         {CHAT_COPY.history}
       </p>
@@ -303,6 +321,21 @@ export function ChatThread({ matchId }: { matchId: string }) {
           setDialog(undefined);
         }}
       />
+      {dialog === 'report' && engine ? (
+        <ReportDialog
+          matchId={matchId}
+          name={name}
+          engine={engine}
+          items={items}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+          onDone={(blocked) => {
+            setDialog(undefined);
+            setReported(blocked ? 'blocked' : 'kept');
+          }}
+        />
+      ) : null}
       {dialog === 'view' ? (
         <HealthCardDialog
           accountId={match.profile.id}

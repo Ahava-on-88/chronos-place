@@ -173,3 +173,10 @@ export function verifySignature(signingKey, message, signature) {
 }
 
 export default async function init() {}
+
+// TEST ONLY: a scramble standing in for HPKE (support/chat.spec.ts checks no plaintext leaves).
+export function sealReportEvidence(publicKey, plaintext, reportId) {
+  const key = hash(publicKey + reportId);
+  return plaintext.map((b, i) => b ^ key.charCodeAt(i % key.length));
+}
+

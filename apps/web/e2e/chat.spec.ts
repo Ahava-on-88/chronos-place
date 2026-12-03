@@ -41,6 +41,7 @@ class Relay {
   matched = true;
   /** accountId of the sharer -> scope, while the share lasts. */
   grants = new Map<string, string>();
+  reports: Record<string, unknown>[] = [];
   #n = 0;
   next() {
     this.#n += 1;
@@ -173,6 +174,15 @@ async function member(browser: Browser, relay: Relay, me: typeof THANDI, other: 
       return { ackChatEnvelopes: before - relay.envelopes.length };
     },
     SignOut: () => ({ signOut: true }),
+    ModerationKey: () => ({ moderationKey: { keyId: 'mod-1', publicKey: 'A'.repeat(43) } }),
+    Report: (v) => {
+      const input = v['input'] as Record<string, unknown>;
+      relay.reports.push(input);
+      if (input['block'] === true) relay.matched = false;
+      return {
+        report: { id: input['id'], status: 'RECEIVED', createdAt: '2026-12-01T12:00:00.000Z' },
+      };
+    },
     ShareHealthCard: (v) => {
       relay.grants.set(me.id, String(v['scope']));
       return { shareHealthCard: true };
@@ -352,6 +362,53 @@ test('shares a health card in the chat, as a pointer, and stops sharing', async 
   );
   expect(sent).not.toContain('asthma');
   expect(sent).not.toContain('Asthma');
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
+test('reports a match with chosen messages sealed, and blocks them', async ({ browser }) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await kagiso.page.goto(`/chat/${MATCH}`);
+  await thandi.page.goto(`/chat/${MATCH}`);
+  await composer(thandi.page, 'Kagiso').fill(
+    'Send me R500 or I tell everyone your SYNTH-HEALTH-marker',
+  );
+  await thandi.page.getByRole('button', { name: 'Send' }).click();
+  await expect(kagiso.page.getByRole('log').getByText(/Send me R500/)).toBeVisible();
+
+  await kagiso.page.getByRole('button', { name: 'Report', exact: true }).click();
+  const dialog = kagiso.page.getByRole('dialog', { name: 'Report Thandi' });
+  await expect(dialog.getByRole('button', { name: 'Send report' })).toBeDisabled();
+  await dialog.getByRole('radio', { name: 'Threatening to share my health information' }).check();
+  await dialog.getByRole('checkbox', { name: /Send me R500/ }).check();
+  await dialog
+    .getByLabel('Anything else we should know? (optional)')
+    .fill('Also SYNTH-NOTE-marker');
+  await expect(dialog.getByRole('checkbox', { name: 'Also block Thandi' })).toBeChecked();
+  await expectAccessible(kagiso.page, 'report dialog');
+  await dialog.getByRole('button', { name: 'Send report' }).click();
+  await expect(
+    kagiso.page.getByText(
+      "Thanks for telling us. Our safety team will look at this. If you're in danger, contact the police on 10111.",
+    ),
+  ).toBeVisible();
+
+  expect(relay.reports).toHaveLength(1);
+  const report = relay.reports[0] as {
+    category: string;
+    block: boolean;
+    evidence: { keyId: string; ciphertext: string };
+  };
+  expect(report).toMatchObject({ category: 'OUTING_THREAT', block: true });
+  expect(report.evidence.keyId).toBe('mod-1');
+  // Sealed: neither the message nor the note reached the server in any readable form.
+  const sent =
+    JSON.stringify(report) + Buffer.from(report.evidence.ciphertext, 'base64').toString('latin1');
+  expect(sent).not.toContain('SYNTH-HEALTH-marker');
+  expect(sent).not.toContain('SYNTH-NOTE-marker');
+  expect(sent).not.toContain('R500');
   await thandi.context.close();
   await kagiso.context.close();
 });

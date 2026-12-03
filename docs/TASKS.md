@@ -104,7 +104,7 @@ Tasks marked **[approval]** touch auth, crypto, the restricted zone, schemas or 
 - M4.2 Key directory and envelope relay service
 - M4.3 Web chat (text, photos, voice notes with transcription)
 - M4.4 Disclosure card flow. **Done 2026-12-01: ADR-0030 i.**
-- M4.5 Report with forwarded decrypted messages
+- M4.5 Report with forwarded decrypted messages. **Done 2026-12-01: ADR-0031, `services/moderation` intake, sealed evidence (HPKE), report and block from the chat.**
 
 ## M5 — Trust, safety and admin (outline)
 - Moderation service, image/text classifiers, severity queues, admin console (Next.js), staff SSO + JIT access, audit views, enforcement actions, scam pattern detection, date-safety features.

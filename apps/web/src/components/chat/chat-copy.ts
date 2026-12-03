@@ -44,6 +44,25 @@ export const CHAT_COPY = {
   stopConfirm: (name: string) =>
     `Stop sharing your health card with ${name}? They won't be able to see it any more.`,
   close: 'Close',
+  // Reports (M4.5), approved 2026-12-01. What's chosen is sealed on the device (ADR-0031).
+  report: 'Report',
+  reportTitle: (name: string) => `Report ${name}`,
+  reportWhat: "What's happening?",
+  categories: {
+    SCAM: 'Scam or asking for money',
+    HARASSMENT: 'Harassment or abuse',
+    OUTING_THREAT: 'Threatening to share my health information',
+    FAKE: 'Fake profile',
+    UNDERAGE: 'May be under 18',
+    OTHER: 'Something else',
+  },
+  reportMessages:
+    'Choose messages to send with your report (optional, up to 20). Only our safety team can read them.',
+  reportNote: 'Anything else we should know? (optional)',
+  alsoBlock: (name: string) => `Also block ${name}`,
+  sendReport: 'Send report',
+  reportDone:
+    "Thanks for telling us. Our safety team will look at this. If you're in danger, contact the police on 10111.",
   /** The tab title while messages are waiting: a count only, never who or what. */
   title: (count: number, base: string) => (count > 0 ? `(${String(count)}) New message` : base),
 } as const;
