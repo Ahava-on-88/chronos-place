@@ -14,6 +14,12 @@ Chat encryption for Chronos Place ([ADR-0028](../../docs/adr/0028-chat-encryptio
   - checks a match's key signatures with `verifySignature` before starting a session;
   - accepts a pre-key message only from the identity key it trusts for that match (`preKeyIdentityKey`).
 
+## Report evidence (ADR-0031)
+
+- `sealReportEvidence(publicKey, bundle, reportId)` seals a report's chosen messages and note to the moderation key. It uses vodozemac's HPKE sender (RFC 9180, X25519-HKDF-SHA256, ChaCha20-Poly1305, info `chronos-report-evidence/1`), with the report id as AAD.
+- The `moderation` feature (never in apps) adds the opener and the key generator. They use the `hpke` crate that vodozemac uses, because vodozemac's recipient can't load a stored key. The tests open what vodozemac sealed.
+- `pnpm --filter @chronos/chat-crypto moderation:keygen <file>` prints `MODERATION_PUBLIC_KEY` and writes the private key, mode 0600, to a new file. Move it into the key store and delete the file. Never commit it.
+
 ## Commands
 
 ```sh
