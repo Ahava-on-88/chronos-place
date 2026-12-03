@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { status } from '@grpc/grpc-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AccountStatus, FakeIdentity, GrpcFailure } from './support/fake-identity.js';
@@ -215,6 +216,50 @@ describe('blocks', () => {
     expect(called('listBlocked').at(-1)?.request).toEqual({ accountId: me });
     // Profile is told only who is asking: it finds the blocks itself.
     expect(asked).toEqual({ blockerAccountId: me });
+  });
+
+  it('lists past matches with first names only, asking profile only who is asking (ADR-0031 i)', async () => {
+    const me = member();
+    const [m1, m2] = [randomUUID(), randomUUID()];
+    let asked: Record<string, unknown> | undefined;
+    profile.handlers.set('listPastMatchNames', (r) => {
+      asked = r;
+      return {
+        pastMatches: [
+          { matchId: m1, displayName: 'Lerato', cursor: 'c1' },
+          { matchId: m2, displayName: '', cursor: 'c2' },
+        ],
+        nextPageToken: 'c2',
+      };
+    });
+    const response = await gql(
+      gateway.url,
+      `{ pastMatches(first: 2) { edges { cursor node { id displayName } } pageInfo { endCursor hasNextPage } } }`,
+      await as(me),
+    );
+    expect(response.body.data).toEqual({
+      pastMatches: {
+        edges: [
+          { cursor: 'c1', node: { id: m1, displayName: 'Lerato' } },
+          { cursor: 'c2', node: { id: m2, displayName: null } },
+        ],
+        pageInfo: { endCursor: 'c2', hasNextPage: true },
+      },
+    });
+    expect(asked).toEqual({ accountId: me, pageSize: 2, pageToken: '' });
+    expect(called('listPastMatches')).toEqual([]);
+  });
+
+  it('needs only a signed-in member for past matches, not a selfie check', async () => {
+    profile.handlers.set('listPastMatchNames', () => ({ pastMatches: [], nextPageToken: '' }));
+    const signedOut = await gql(gateway.url, `{ pastMatches { edges { cursor } } }`);
+    expect(signedOut.body.errors?.[0]?.extensions?.['code']).toBe('UNAUTHENTICATED');
+    const unverified = await gql(
+      gateway.url,
+      `{ pastMatches { edges { cursor } } }`,
+      await as(member()),
+    );
+    expect(unverified.body.errors).toBeUndefined();
   });
 
   it('says the service is unavailable, and nothing more, when matching is down', async () => {
