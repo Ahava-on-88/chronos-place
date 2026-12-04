@@ -20,8 +20,8 @@
     "test:privacy": "vitest run --config vitest.privacy.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-kms": "^3.1145.0",
-    "@aws-sdk/client-s3": "^3.1177.0",
+    "@aws-sdk/client-kms": "^3.1182.0",
+    "@aws-sdk/client-s3": "^3.1182.0",
     "@chronos/config": "workspace:*",
     "@chronos/contracts": "workspace:*",
     "@chronos/crypto": "workspace:*",
@@ -29,20 +29,20 @@
     "@chronos/logger": "workspace:*",
     "@chronos/service-kit": "workspace:*",
     "@chronos/session-tokens": "workspace:*",
-    "@nestjs/common": "^12.1.2",
-    "@nestjs/core": "^12.1.2",
-    "@nestjs/microservices": "^12.1.2",
-    "@opentelemetry/api": "^1.9.1",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/microservices": "^12.6.3",
+    "@opentelemetry/api": "^1.10.0",
     "drizzle-orm": "^0.45.4",
     "ioredis": "^5.11.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@chronos/privacy-harness": "workspace:*",
     "@chronos/tsconfig": "workspace:*",
-    "@grpc/grpc-js": "^1.14.5",
+    "@grpc/grpc-js": "^1.14.7",
     "@grpc/proto-loader": "^0.8.1",
     "@testcontainers/postgresql": "^12.2.2",
     "@testcontainers/redis": "^12.2.2",
@@ -50,6 +50,6 @@
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "rxjs": "^7.8.2",
-    "testcontainers": "^12.2.0"
+    "testcontainers": "^12.2.2"
   }
 }
