@@ -23,14 +23,7 @@ describe('report privacy at the gateway', () => {
   beforeAll(async () => {
     await Promise.all([identity.start(), matching.start(), moderation.start()]);
     identity.statuses.set(me, AccountStatus.ACCOUNT_STATUS_ACTIVE);
-    matching.handlers.set('getMatch', () => ({
-      match: {
-        matchId: randomUUID(),
-        otherAccountId: randomUUID(),
-        createdAt: new Date(),
-        cursor: '',
-      },
-    }));
+    matching.handlers.set('getReportableMatch', () => ({ otherAccountId: randomUUID() }));
     gateway = await startGateway(identity, {
       matching,
       moderation,

@@ -91,12 +91,13 @@ export function reportResolvers(deps: ReportResolverDeps): ResolverMap {
         }
         let subject: string;
         try {
-          const { match } = await deps.matching.call<{ match?: { otherAccountId: string } }>(
-            'getMatch',
+          // Active or ended: unmatching or blocking first doesn't escape a report (ADR-0031 i).
+          const { otherAccountId } = await deps.matching.call<{ otherAccountId?: string }>(
+            'getReportableMatch',
             { accountId: reporter, matchId: r.matchId },
           );
-          if (!match?.otherAccountId) throw NOT_FOUND();
-          subject = match.otherAccountId;
+          if (!otherAccountId) throw NOT_FOUND();
+          subject = otherAccountId;
         } catch (error) {
           if (error instanceof GraphQLError) throw error;
           throw fromGrpc(error, { notFound: NOT_FOUND });

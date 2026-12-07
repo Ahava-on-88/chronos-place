@@ -60,9 +60,7 @@ afterAll(async () => {
 });
 
 const matched = (them: string) => {
-  matching.handlers.set('getMatch', () => ({
-    match: { matchId: MATCH, otherAccountId: them, createdAt: AT, cursor: '' },
-  }));
+  matching.handlers.set('getReportableMatch', () => ({ otherAccountId: them }));
   matching.handlers.set('block', () => ({}));
   moderation.handlers.set('submitReport', (r) => ({
     reportId: r['reportId'],
@@ -103,7 +101,7 @@ describe('reports (ADR-0031)', () => {
     const evidence = request?.['evidence'] as { keyId: string; ciphertext: Uint8Array };
     expect(evidence.keyId).toBe(KEY.keyId);
     expect(Buffer.from(evidence.ciphertext).toString('base64')).toBe(input.evidence.ciphertext);
-    expect(matching.calls.map((c) => c.method)).toEqual(['getMatch']);
+    expect(matching.calls.map((c) => c.method)).toEqual(['getReportableMatch']);
   });
 
   it('blocks after the report is stored, when asked', async () => {
@@ -115,7 +113,7 @@ describe('reports (ADR-0031)', () => {
     });
     expect(moderation.calls.map((c) => c.method)).toEqual(['submitReport']);
     expect(matching.calls.map((c) => [c.method, c.request])).toEqual([
-      ['getMatch', { accountId: me, matchId: MATCH }],
+      ['getReportableMatch', { accountId: me, matchId: MATCH }],
       ['block', { blockerAccountId: me, blockedAccountId: them }],
     ]);
   });
@@ -138,7 +136,7 @@ describe('reports (ADR-0031)', () => {
   });
 
   it('only reports a match the member is in', async () => {
-    matching.handlers.set('getMatch', () => {
+    matching.handlers.set('getReportableMatch', () => {
       throw new GrpcFailure(status.NOT_FOUND, 'Match not found.');
     });
     const response = await gql(gateway.url, REPORT, {
@@ -162,5 +160,21 @@ describe('reports (ADR-0031)', () => {
     expect(over.body.errors?.[0]?.message).toBe(
       "You've sent a lot of reports recently. Try again later.",
     );
+  });
+});
+
+describe('reporting after a match ends (ADR-0031 i)', () => {
+  it('takes a report about an ended match, found through the reportable lookup', async () => {
+    const [me, them] = [member(), member()];
+    matched(them);
+    const response = await gql(gateway.url, REPORT, {
+      ...(await as(me)),
+      variables: { i: reportInput() },
+    });
+    expect(response.body.errors).toBeUndefined();
+    expect(matching.calls.map((c) => [c.method, c.request])).toEqual([
+      ['getReportableMatch', { accountId: me, matchId: MATCH }],
+    ]);
+    expect(moderation.calls[0]?.request).toMatchObject({ subjectAccountId: them });
   });
 });

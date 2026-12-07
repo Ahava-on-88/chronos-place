@@ -23,6 +23,11 @@ const inputs = {
     first: z.number().int().min(1).max(MATCHES_PAGE_MAX).nullish(),
     after: z.string().max(200).nullish(),
   }),
+  /** Past matches: up to 100 a page, 50 by default (schema). */
+  pastPage: z.object({
+    first: z.number().int().min(1).max(100).nullish(),
+    after: z.string().max(200).nullish(),
+  }),
   account: z.object({ accountId: z.uuid() }),
   match: z.object({ matchId: z.uuid() }),
 };
@@ -104,6 +109,37 @@ export function matchingResolvers(deps: MatchingResolverDeps): ResolverMap {
           }),
           pageInfo: {
             endCursor: matches.at(-1)?.cursor ?? null,
+            hasNextPage: nextPageToken !== '',
+          },
+        };
+      },
+
+      /**
+       * Ended matches with first names (ADR-0031 i, approved 2026-12-03), so the member can still
+       * report. Profile asks matching which matches those are; the gateway only says who is asking.
+       */
+      pastMatches: async (_parent, args, ctx) => {
+        const accountId = viewerOf(ctx);
+        const { first, after } = parse(inputs.pastPage, args);
+        const { pastMatches = [], nextPageToken } = await deps.profile
+          .call<{
+            pastMatches?: { matchId: string; displayName: string; cursor: string }[];
+            nextPageToken: string;
+          }>('listPastMatchNames', {
+            accountId,
+            pageSize: first ?? MATCHES_PAGE_MAX,
+            pageToken: after ?? '',
+          })
+          .catch((error: unknown) => {
+            throw fromGrpc(error);
+          });
+        return {
+          edges: pastMatches.map((p) => ({
+            cursor: p.cursor,
+            node: { id: p.matchId, displayName: p.displayName === '' ? null : p.displayName },
+          })),
+          pageInfo: {
+            endCursor: pastMatches.at(-1)?.cursor ?? null,
             hasNextPage: nextPageToken !== '',
           },
         };

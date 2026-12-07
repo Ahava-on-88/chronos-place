@@ -311,6 +311,36 @@ export class ProfileService {
     });
   }
 
+  /**
+   * The member's ended matches with the other member's first name, most recently ended first
+   * (ADR-0031 i, approved: first name only), so they can still report. Matching says which
+   * matches; no caller-supplied ids. A member with no profile any more has an empty name.
+   */
+  async pastMatchNames(
+    accountId: string,
+    pageSize: number,
+    pageToken: string,
+  ): Promise<{
+    pastMatches: { matchId: string; displayName: string; cursor: string }[];
+    nextPageToken: string;
+  }> {
+    const page = await this.#d.visibility.pastMatches(accountId, pageSize, pageToken);
+    const names = new Map(
+      (await this.#d.profiles.displayNames(page.matches.map((m) => m.otherAccountId))).map((n) => [
+        n.accountId,
+        n.displayName,
+      ]),
+    );
+    return {
+      pastMatches: page.matches.map((m) => ({
+        matchId: m.matchId,
+        displayName: names.get(m.otherAccountId) ?? '',
+        cursor: m.cursor,
+      })),
+      nextPageToken: page.nextPageToken,
+    };
+  }
+
   #changes(update: ProfileUpdate): ProfileChanges {
     const fields: Partial<ProfileFields> = {};
     if (update.displayName !== undefined) {

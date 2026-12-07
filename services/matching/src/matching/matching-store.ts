@@ -167,6 +167,52 @@ export class MatchingStore {
       : undefined;
   }
 
+  /**
+   * The member's ended matches, most recently ended first (ADR-0031 i), so they can still report.
+   * Who ended a match, and why, is never returned.
+   */
+  async listPastMatches(
+    accountId: string,
+    limit: number,
+    before?: { endedAt: Date; id: string },
+  ): Promise<{ matchId: string; otherAccountId: string; endedAt: Date }[]> {
+    const rows = await this.#db
+      .select({ id: matches.id, aId: matches.aId, bId: matches.bId, endedAt: matches.endedAt })
+      .from(matches)
+      .where(
+        and(
+          or(eq(matches.aId, accountId), eq(matches.bId, accountId)),
+          eq(matches.status, 'ended'),
+          before
+            ? or(
+                lt(matches.endedAt, before.endedAt),
+                and(eq(matches.endedAt, before.endedAt), lt(matches.id, before.id)),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(desc(matches.endedAt), desc(matches.id))
+      .limit(limit);
+    return rows.map((r) => ({
+      matchId: r.id,
+      otherAccountId: r.aId === accountId ? r.bId : r.aId,
+      // Ended rows always have an end time (matches_end_check).
+      endedAt: r.endedAt ?? new Date(0),
+    }));
+  }
+
+  /** One of the member's matches, active or ended, for a report (ADR-0031 i). */
+  async reportableMatch(accountId: string, matchId: string): Promise<string | undefined> {
+    const [row] = await this.#db
+      .select({ aId: matches.aId, bId: matches.bId })
+      .from(matches)
+      .where(
+        and(eq(matches.id, matchId), or(eq(matches.aId, accountId), eq(matches.bId, accountId))),
+      );
+    if (!row) return undefined;
+    return row.aId === accountId ? row.bId : row.aId;
+  }
+
   async listBlocked(blockerId: string): Promise<{ accountId: string; blockedAt: Date }[]> {
     const rows = await this.#db
       .select({ accountId: blocks.blockedId, blockedAt: blocks.createdAt })
