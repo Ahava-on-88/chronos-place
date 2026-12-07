@@ -28,6 +28,14 @@ export interface MatchingClient {
     { accountId: string; matchId: string },
     { match?: { matchId: string; otherAccountId: string } }
   >;
+  listPastMatches: Call<
+    { accountId: string; pageSize?: number; pageToken?: string },
+    {
+      pastMatches?: { matchId: string; otherAccountId: string; cursor: string }[];
+      nextPageToken: string;
+    }
+  >;
+  getReportableMatch: Call<{ accountId: string; matchId: string }, { otherAccountId: string }>;
   listBlocked: Call<
     { accountId: string },
     { blocked?: { accountId: string; blockedAt: unknown }[] }

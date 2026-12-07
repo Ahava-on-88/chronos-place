@@ -221,6 +221,25 @@ export class FakeBlocks implements BlockVisibility {
   /** `blocker:blocked`, newest last, for the blocked list (M3.5). */
   readonly directed: string[] = [];
   down = false;
+  /** Ended matches, most recently ended last, for past matches (ADR-0031 i). */
+  readonly ended: { matchId: string; a: string; b: string }[] = [];
+
+  pastMatches(accountId: string, pageSize: number, pageToken: string) {
+    if (this.down) return Promise.reject(new MatchingUnavailable());
+    const mine = this.ended
+      .filter((m) => m.a === accountId || m.b === accountId)
+      .reverse()
+      .map((m) => ({
+        matchId: m.matchId,
+        otherAccountId: m.a === accountId ? m.b : m.a,
+        cursor: m.matchId,
+      }));
+    const start = pageToken === '' ? 0 : mine.findIndex((m) => m.cursor === pageToken) + 1;
+    const size = pageSize === 0 ? 50 : pageSize;
+    const matches = mine.slice(start, start + size);
+    const more = start + size < mine.length;
+    return Promise.resolve({ matches, nextPageToken: more ? (matches.at(-1)?.cursor ?? '') : '' });
+  }
 
   block(blocker: string, blocked: string): void {
     this.pairs.add(FakeBlocks.key(blocker, blocked));
