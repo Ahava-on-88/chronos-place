@@ -34,7 +34,7 @@
     "graphql": "^17.1.0",
     "graphql-query-complexity": "^2.0.0",
     "graphql-ws": "^6.4.3",
-    "ioredis": "^5.11.1",
+    "ioredis": "^6.1.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "ws": "^8.23.1",
