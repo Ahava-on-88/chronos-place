@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod core;
+pub mod evidence;
 
 #[cfg(feature = "bindings")]
 mod wasm;

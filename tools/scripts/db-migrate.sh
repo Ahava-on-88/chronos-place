@@ -18,8 +18,10 @@ fi
 
 cd "$ROOT"
 pnpm turbo run build --filter='@chronos/identity...' --filter='@chronos/profile...' \
-  --filter='@chronos/matching...' --filter='@chronos/messaging...' --output-logs=errors-only
+  --filter='@chronos/matching...' --filter='@chronos/messaging...' \
+  --filter='@chronos/moderation...' --output-logs=errors-only
 pnpm --filter '@chronos/identity' db:migrate
 pnpm --filter '@chronos/profile' db:migrate
 pnpm --filter '@chronos/matching' db:migrate
 pnpm --filter '@chronos/messaging' db:migrate
+pnpm --filter '@chronos/moderation' db:migrate

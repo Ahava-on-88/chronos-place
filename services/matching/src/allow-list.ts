@@ -18,5 +18,7 @@ export const MATCHING_ALLOW_LIST: AllowList = {
     GetRelationship: ['disclosure-service', 'messaging'],
     FilterVisible: ['profile', 'discovery'],
     FilterCandidates: ['discovery'],
+    ListPastMatches: ['profile'],
+    GetReportableMatch: ['gateway'],
   },
 };

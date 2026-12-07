@@ -347,3 +347,83 @@ describe('private mode and discovery candidates (M3.2, ADR-0026)', () => {
     expect(await visible(viewer, all)).toEqual([liked, passed, matched, ex, fresh, passedMe]);
   });
 });
+
+describe('reporting after a match ends (ADR-0031 i)', () => {
+  const pastOf = async (accountId: string, pageSize = 0, pageToken = '') =>
+    call(client.listPastMatches({ accountId, pageSize, pageToken }));
+  const reportable = (accountId: string, matchId: string) =>
+    call(client.getReportableMatch({ accountId, matchId }));
+  async function matched(a: string, b: string) {
+    await like(a, b);
+    return (await like(b, a)).matchId;
+  }
+
+  it('finds a match after an unmatch or a block, either way, for both members', async () => {
+    const [me, unmatchedMe, iUnmatched, blockedMe, iBlocked, current] = [
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+    ];
+    const m1 = await matched(me, unmatchedMe);
+    await call(client.unmatch({ accountId: unmatchedMe, matchId: m1 }));
+    const m2 = await matched(me, iUnmatched);
+    await call(client.unmatch({ accountId: me, matchId: m2 }));
+    const m3 = await matched(me, blockedMe);
+    await block(blockedMe, me);
+    const m4 = await matched(me, iBlocked);
+    await block(me, iBlocked);
+    const m5 = await matched(me, current);
+
+    // Most recently ended first; the current match is not a past one.
+    const { pastMatches = [] } = await pastOf(me);
+    expect(pastMatches.map((p) => [p.matchId, p.otherAccountId])).toEqual([
+      [m4, iBlocked],
+      [m3, blockedMe],
+      [m2, iUnmatched],
+      [m1, unmatchedMe],
+    ]);
+    // Nothing about who ended it or why.
+    expect(Object.keys(pastMatches[0] ?? {}).sort()).toEqual([
+      'cursor',
+      'matchId',
+      'otherAccountId',
+    ]);
+
+    for (const [matchId, other] of [
+      [m1, unmatchedMe],
+      [m2, iUnmatched],
+      [m3, blockedMe],
+      [m4, iBlocked],
+      [m5, current],
+    ] as const) {
+      expect((await reportable(me, matchId)).otherAccountId).toBe(other);
+      expect((await reportable(other, matchId)).otherAccountId).toBe(me);
+    }
+  });
+
+  it('pages past matches, and refuses anyone who was never in the match', async () => {
+    const me = randomUUID();
+    const others = Array.from({ length: 3 }, () => randomUUID());
+    const ids: string[] = [];
+    for (const other of others) {
+      const matchId = await matched(me, other);
+      await call(client.unmatch({ accountId: me, matchId }));
+      ids.push(matchId);
+    }
+    const first = await pastOf(me, 2);
+    const second = await pastOf(me, 2, first.nextPageToken);
+    expect(
+      [...(first.pastMatches ?? []), ...(second.pastMatches ?? [])].map((p) => p.matchId),
+    ).toEqual([...ids].reverse());
+    expect(second.nextPageToken).toBe('');
+    expect((await pastOf(randomUUID())).pastMatches ?? []).toEqual([]);
+    expect(await grpcError(reportable(randomUUID(), ids[0] ?? ''))).toBe(status.NOT_FOUND);
+    expect(await grpcError(reportable(me, randomUUID()))).toBe(status.NOT_FOUND);
+    expect(await grpcError(call(client.listPastMatches({ accountId: me, pageToken: 'x' })))).toBe(
+      status.INVALID_ARGUMENT,
+    );
+  });
+});

@@ -9,7 +9,8 @@
   ],
   "scripts": {
     "build:wasm": "cargo build --release --locked --target wasm32-unknown-unknown --features bindings && wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/chronos_chat_crypto.wasm",
-    "test": "cargo test --locked --features bindings",
-    "lint": "cargo fmt --check && cargo clippy --locked --all-targets --features bindings -- -D warnings"
+    "test": "cargo test --locked --features bindings,moderation",
+    "lint": "cargo fmt --check && cargo clippy --locked --all-targets --features bindings,moderation -- -D warnings",
+    "moderation:keygen": "cargo run --locked --features moderation --bin moderation-keygen --"
   }
 }
