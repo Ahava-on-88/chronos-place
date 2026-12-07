@@ -208,3 +208,39 @@ describe('names on the blocked list (M3.5, approved: first name only)', () => {
     await expect(service.blockedNames(id())).rejects.toThrow();
   });
 });
+
+describe('past matches for reporting (ADR-0031 i, approved: first name only)', () => {
+  it('names the ended matches matching gives, most recently ended first, and nothing else', async () => {
+    const { service, blocks } = setup();
+    const [me, older, newer, gone, notMine, stranger] = [id(), id(), id(), id(), id(), id()];
+    await service.update(older, { displayName: 'Older', intent: 'dating', bio: 'Never shown' });
+    await service.update(newer, { displayName: 'Newer', intent: 'dating' });
+    await service.update(notMine, { displayName: 'Not yours', intent: 'dating' });
+    blocks.ended.push(
+      { matchId: id(), a: me, b: older },
+      { matchId: id(), a: notMine, b: stranger },
+      { matchId: id(), a: gone, b: me },
+      { matchId: id(), a: newer, b: me },
+    );
+    const { pastMatches, nextPageToken } = await service.pastMatchNames(me, 0, '');
+    expect(pastMatches.map((p) => p.displayName)).toEqual(['Newer', '', 'Older']);
+    expect(nextPageToken).toBe('');
+    expect(JSON.stringify(pastMatches)).not.toMatch(/Never shown|Not yours|dating/);
+    for (const p of pastMatches)
+      expect(Object.keys(p).sort()).toEqual(['cursor', 'displayName', 'matchId']);
+
+    const first = await service.pastMatchNames(me, 2, '');
+    const second = await service.pastMatchNames(me, 2, first.nextPageToken);
+    expect([...first.pastMatches, ...second.pastMatches].map((p) => p.displayName)).toEqual([
+      'Newer',
+      '',
+      'Older',
+    ]);
+  });
+
+  it('says matching is unavailable rather than showing an empty list', async () => {
+    const { service, blocks } = setup();
+    blocks.down = true;
+    await expect(service.pastMatchNames(id(), 0, '')).rejects.toThrow();
+  });
+});
