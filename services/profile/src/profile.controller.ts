@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { Intent, PhotoModeration } from './db/schema.js';
 import type { PhotoView } from './photos/photo.service.js';
 import type { OwnProfileRecord } from './profiles/profile-store.js';
-import { MatchingUnavailable } from './matching/visibility.js';
+import { BadPageToken, MatchingUnavailable } from './matching/visibility.js';
 import type { CandidatesOutcome, PublicProfile } from './profiles/profile.service.js';
 import type { ProfileRuntime } from './runtime.js';
 
@@ -87,6 +87,11 @@ const schemas = {
     accountIds: z.array(uuid).max(100).default([]),
   }),
   blockedNames: z.object({ blockerAccountId: uuid }),
+  pastMatchNames: z.object({
+    accountId: uuid,
+    pageSize: z.number().int().min(0).max(100).default(0),
+    pageToken: z.string().max(200).default(''),
+  }),
   candidates: z.object({
     viewerAccountId: uuid,
     pageSize: z.number().int().min(0).max(500).default(0),
@@ -271,6 +276,21 @@ export class ProfileController {
     try {
       return { names: await this.#runtime.profiles.blockedNames(blockerAccountId) };
     } catch (error) {
+      if (error instanceof MatchingUnavailable) {
+        throw new DomainError('unavailable', 'Service unavailable. Try again.');
+      }
+      throw error;
+    }
+  }
+
+  @GrpcMethod(SERVICE, 'ListPastMatchNames')
+  async listPastMatchNames(request: unknown) {
+    const { accountId, pageSize, pageToken } = parse(schemas.pastMatchNames, request);
+    try {
+      return await this.#runtime.profiles.pastMatchNames(accountId, pageSize, pageToken);
+    } catch (error) {
+      if (error instanceof BadPageToken)
+        throw new DomainError('invalid_argument', 'Invalid input.');
       if (error instanceof MatchingUnavailable) {
         throw new DomainError('unavailable', 'Service unavailable. Try again.');
       }
