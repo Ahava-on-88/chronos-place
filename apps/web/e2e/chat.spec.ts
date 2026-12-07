@@ -48,6 +48,8 @@ class Relay {
   reports: Record<string, unknown>[] = [];
   /** attachmentId -> the ciphertext the storage bucket holds (ADR-0032). */
   files = new Map<string, { byteLength: number; bytes?: Buffer }>();
+  /** The match has ended and is in both members' past matches (ADR-0031 i). */
+  ended = false;
   #n = 0;
   next() {
     this.#n += 1;
@@ -125,6 +127,12 @@ async function member(browser: Browser, relay: Relay, me: typeof THANDI, other: 
             ]
           : [],
         pageInfo: { endCursor: null, hasNextPage: false },
+      },
+    }),
+    PastMatches: () => ({
+      pastMatches: {
+        edges: relay.ended ? [{ cursor: 'c1', node: { id: MATCH, displayName: other.name } }] : [],
+        pageInfo: { endCursor: relay.ended ? 'c1' : null, hasNextPage: false },
       },
     }),
     PublishChatKeys: (v) => {
@@ -547,6 +555,54 @@ test('says a photo is no longer available once the server deleted it', async ({ 
   for (const file of relay.files.values()) delete file.bytes;
   await kagiso.page.getByRole('link', { name: 'Message Thandi' }).click();
   await expect(kagiso.page.getByText('This photo is no longer available.')).toBeVisible();
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
+test('reports a match after it ended, from past matches and a read-only chat', async ({
+  browser,
+}) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await kagiso.page.goto(`/chat/${MATCH}`);
+  await thandi.page.goto(`/chat/${MATCH}`);
+  await composer(thandi.page, 'Kagiso').fill('Pay me or I tell your family');
+  await thandi.page.getByRole('button', { name: 'Send' }).click();
+  await expect(
+    kagiso.page.getByRole('log').getByText('Pay me or I tell your family'),
+  ).toBeVisible();
+
+  // Thandi ends the match before Kagiso can report.
+  relay.matched = false;
+  relay.ended = true;
+  await kagiso.page.goto('/matches');
+  const past = kagiso.page.getByRole('region', { name: 'Past matches' });
+  await expect(past.getByText('Thandi', { exact: true })).toBeVisible();
+  await expect(past.getByText('This match has ended.')).toBeVisible();
+  await expect(past.getByRole('img')).toHaveCount(0);
+  await expectAccessible(kagiso.page, 'past matches');
+  await past.getByRole('link', { name: 'Report Thandi' }).click();
+
+  await expect(
+    kagiso.page.getByText('This match has ended. You can still report Thandi.'),
+  ).toBeVisible();
+  await expect(
+    kagiso.page.getByRole('log').getByText('Pay me or I tell your family'),
+  ).toBeVisible();
+  // Read-only: nothing can be sent.
+  await expect(kagiso.page.getByRole('textbox')).toHaveCount(0);
+  await expect(kagiso.page.getByRole('button', { name: 'Send' })).toHaveCount(0);
+  await expectAccessible(kagiso.page, 'ended chat');
+
+  await kagiso.page.getByRole('button', { name: 'Report', exact: true }).click();
+  const dialog = kagiso.page.getByRole('dialog', { name: 'Report Thandi' });
+  await dialog.getByRole('radio', { name: 'Threatening to share my health information' }).check();
+  await dialog.getByRole('checkbox', { name: /Pay me or I tell your family/ }).check();
+  await dialog.getByRole('button', { name: 'Send report' }).click();
+  await expect(kagiso.page.getByText(/Thanks for telling us/)).toBeVisible();
+  expect(relay.reports).toHaveLength(1);
+  expect(relay.reports[0]).toMatchObject({ matchId: MATCH, category: 'OUTING_THREAT' });
   await thandi.context.close();
   await kagiso.context.close();
 });

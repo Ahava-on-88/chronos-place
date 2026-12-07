@@ -5,6 +5,7 @@ import { gql, useMutation, useQuery } from '@apollo/client';
 import Link from 'next/link';
 import { useState } from 'react';
 import { CHAT_COPY } from '@/components/chat/chat-copy';
+import { PastMatches } from '@/components/chat/PastMatches';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { shortDate } from '@/lib/discovery';
@@ -151,6 +152,7 @@ export function Matches() {
           void confirm();
         }}
       />
+      <PastMatches />
     </>
   );
 }

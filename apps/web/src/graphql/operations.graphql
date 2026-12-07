@@ -322,6 +322,23 @@ mutation Unblock($accountId: ID!) {
   unblock(accountId: $accountId)
 }
 
+# Ended matches, first names only, so the member can still report (ADR-0031 i).
+query PastMatches($first: Int, $after: String) {
+  pastMatches(first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        id
+        displayName
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}
+
 query Matches($first: Int, $after: String) {
   matches(first: $first, after: $after) {
     edges {

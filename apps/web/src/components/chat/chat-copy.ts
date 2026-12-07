@@ -81,4 +81,8 @@ export const CHAT_COPY = {
   voiceGone: 'This voice note is no longer available.',
   /** The tab title while messages are waiting: a count only, never who or what. */
   title: (count: number, base: string) => (count > 0 ? `(${String(count)}) New message` : base),
+  // Reporting after a match ends (ADR-0031 i), approved 2026-12-03. Never who ended it or why.
+  pastMatches: 'Past matches',
+  matchEnded: 'This match has ended.',
+  endedReport: (name: string) => `This match has ended. You can still report ${name}.`,
 } as const;

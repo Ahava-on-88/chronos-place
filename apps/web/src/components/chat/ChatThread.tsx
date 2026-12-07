@@ -14,6 +14,7 @@ import { MAX_TEXT_LENGTH } from '@/lib/chat/message';
 import { ConfirmDialog } from '@/components/discovery/ConfirmDialog';
 import { messageOf } from '@/lib/graphql-errors';
 import { CHAT_COPY } from './chat-copy';
+import { EndedChat } from './EndedChat';
 import { HealthCardDialog } from './HealthCardDialog';
 import { ChatFile } from './ChatFile';
 import { MediaComposer } from './MediaComposer';
@@ -80,7 +81,8 @@ export function ChatThread({ matchId }: { matchId: string }) {
         Loading…
       </p>
     );
-  if (!match || gone) return <p role="alert">{CHAT_COPY.gone}</p>;
+  // An ended match opens read-only, so the member can still report (ADR-0031 i).
+  if (!match || gone) return <EndedChat matchId={matchId} />;
   if (state === 'verify') return <p role="alert">{CHAT_COPY.verifyFirst}</p>;
   if (state === 'unavailable') return <p role="alert">{CHAT_COPY.unavailable}</p>;
 

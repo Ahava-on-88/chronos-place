@@ -125,6 +125,10 @@ export const OPERATIONS = {
     "hash": "6377e8950bce1f699f476863e265a94c9ce104af955ad3fd2cda2dabc4002a07",
     "text": "mutation Unblock($accountId: ID!) {\n  unblock(accountId: $accountId)\n}"
   },
+  "PastMatches": {
+    "hash": "da4c90ed1c34dafbd845dec50eaac6aa0c7b7d92c826fba70444f9025391b781",
+    "text": "query PastMatches($first: Int, $after: String) {\n  pastMatches(first: $first, after: $after) {\n    edges {\n      cursor\n      node {\n        id\n        displayName\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}"
+  },
   "Matches": {
     "hash": "ed74381c4ba628cdcb274e5b0c4063b3dbb88b984ccc621ba474ccb8cc865234",
     "text": "query Matches($first: Int, $after: String) {\n  matches(first: $first, after: $after) {\n    edges {\n      node {\n        id\n        matchedAt\n        profile {\n          id\n          displayName\n          age\n          photos {\n            id\n            url\n          }\n        }\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}"

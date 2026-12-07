@@ -45,6 +45,10 @@ service ProfileService {
   // approved: first name only, nothing else). Profile asks matching who those are; it never takes a
   // list of ids from the caller, so nobody else's name can be fetched this way. Caller: gateway.
   rpc GetBlockedMemberNames(GetBlockedMemberNamesRequest) returns (GetBlockedMemberNamesResponse);
+  // The member's ended matches with the other member's first name, most recently ended first
+  // (ADR-0031 i, approved 2026-12-03), so they can still report. Profile asks matching which
+  // matches those are; it never takes ids from the caller. Caller: gateway.
+  rpc ListPastMatchNames(ListPastMatchNamesRequest) returns (ListPastMatchNamesResponse);
 
   // Photos (TASKS M1.6, ADR-0024). Caller: gateway.
   // A presigned PUT into quarantine for one photo: valid 5 minutes, for exactly this content type
@@ -395,4 +399,23 @@ message BlockedMemberName {
 message GetBlockedMemberNamesResponse {
   // Only members who still have a profile.
   repeated BlockedMemberName names = 1;
+}
+
+message ListPastMatchNamesRequest {
+  string account_id = 1;
+  // 1 to 100; 0 means 50.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message PastMatchName {
+  string match_id = 1;
+  // First name only; empty if the other member no longer has a profile.
+  string display_name = 2;
+  string cursor = 3;
+}
+
+message ListPastMatchNamesResponse {
+  repeated PastMatchName past_matches = 1;
+  string next_page_token = 2;
 }
