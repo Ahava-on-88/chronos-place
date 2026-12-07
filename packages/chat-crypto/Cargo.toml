@@ -20,7 +20,7 @@ thiserror = "2"
 wasm-bindgen = { version = "0.2.130", optional = true }
 # Moderation side only (ADR-0031 b): vodozemac's HPKE recipient can't load a stored key, so the
 # opener and the key generator use the same hpke crate vodozemac uses. Never in the web build.
-hpke = { version = "0.14.1", optional = true, default-features = false, features = ["alloc", "x25519", "chacha", "hkdfsha2", "getrandom"] }
+hpke = { version = "0.15.2", optional = true, default-features = false, features = ["alloc", "x25519", "chacha", "hkdfsha2", "getrandom"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # getrandom's browser backend; see .cargo/config.toml.
