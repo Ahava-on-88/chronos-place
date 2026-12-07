@@ -125,6 +125,10 @@ export const OPERATIONS = {
     "hash": "6377e8950bce1f699f476863e265a94c9ce104af955ad3fd2cda2dabc4002a07",
     "text": "mutation Unblock($accountId: ID!) {\n  unblock(accountId: $accountId)\n}"
   },
+  "PastMatches": {
+    "hash": "da4c90ed1c34dafbd845dec50eaac6aa0c7b7d92c826fba70444f9025391b781",
+    "text": "query PastMatches($first: Int, $after: String) {\n  pastMatches(first: $first, after: $after) {\n    edges {\n      cursor\n      node {\n        id\n        displayName\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}"
+  },
   "Matches": {
     "hash": "ed74381c4ba628cdcb274e5b0c4063b3dbb88b984ccc621ba474ccb8cc865234",
     "text": "query Matches($first: Int, $after: String) {\n  matches(first: $first, after: $after) {\n    edges {\n      node {\n        id\n        matchedAt\n        profile {\n          id\n          displayName\n          age\n          photos {\n            id\n            url\n          }\n        }\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}"
@@ -161,9 +165,37 @@ export const OPERATIONS = {
     "hash": "cf37391a65fac3eec05c12fca51f1a6a8de7a04ede040261d5975e224291d8d5",
     "text": "mutation AckChatEnvelopes($deviceId: ID!, $envelopeIds: [ID!]!) {\n  ackChatEnvelopes(deviceId: $deviceId, envelopeIds: $envelopeIds)\n}"
   },
+  "CreateChatAttachmentUpload": {
+    "hash": "0fe79831e06e2f01b492dbbe9e753a7592dd6dae68b632ab25c6dc47127605d6",
+    "text": "mutation CreateChatAttachmentUpload($matchId: ID!, $kind: ChatAttachmentKind!, $byteLength: Int!) {\n  createChatAttachmentUpload(\n    matchId: $matchId\n    kind: $kind\n    byteLength: $byteLength\n  ) {\n    attachmentId\n    uploadUrl\n    expiresAt\n  }\n}"
+  },
+  "ChatAttachmentLink": {
+    "hash": "609f857ba0dfc4a06ee54e92a7399c2ed3f881dd497d712f038be7f844a08606",
+    "text": "query ChatAttachmentLink($attachmentId: ID!) {\n  chatAttachmentLink(attachmentId: $attachmentId) {\n    url\n    expiresAt\n  }\n}"
+  },
   "ChatWaiting": {
     "hash": "5916bbd49325e941dcc6c0ec24ddf6db32c21343619ef01f2ef3431222960838",
     "text": "subscription ChatWaiting {\n  chatWaiting\n}"
+  },
+  "ShareHealthCard": {
+    "hash": "82f45c266422744d6057d785c1617fc4e2827bb8542114c063c97a766445f8a8",
+    "text": "mutation ShareHealthCard($matchId: ID!, $scope: GrantScope!) {\n  shareHealthCard(matchId: $matchId, scope: $scope)\n}"
+  },
+  "RevokeHealthShare": {
+    "hash": "b885961923066e4d3bbb66fb9e976127e8c51eb501903d11611998d6ab8e6a92",
+    "text": "mutation RevokeHealthShare($accountId: ID!) {\n  revokeHealthShare(accountId: $accountId)\n}"
+  },
+  "HealthCard": {
+    "hash": "506afe0a4f4a188e9632a088dd419036a25cc5d9e3dccafc99ddd72df8e6394e",
+    "text": "query HealthCard($accountId: ID!) {\n  healthProfileOf(accountId: $accountId) {\n    conditions {\n      code\n      status\n    }\n    freeText\n    note\n    scope\n    leaseExpiresAt\n  }\n  conditionTaxonomy {\n    code\n    label\n  }\n}"
+  },
+  "ModerationKey": {
+    "hash": "1055f119dd9b210dab94ace824b7a4bfd88958b1ac5ed7beca35392dfdc764c7",
+    "text": "query ModerationKey {\n  moderationKey {\n    keyId\n    publicKey\n  }\n}"
+  },
+  "Report": {
+    "hash": "ce2d04bbf73a9ee99d422adf4b07f41bcaac31552ec343cafcab632ccf0d9ac6",
+    "text": "mutation Report($input: ReportInput!) {\n  report(input: $input) {\n    id\n    status\n    createdAt\n  }\n}"
   }
 } as const;
 

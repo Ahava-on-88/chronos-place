@@ -28,6 +28,10 @@ export class FakeRelay {
   readonly seen: string[] = [];
   /** matchId -> the two account ids. */
   readonly matches = new Map<string, [string, string]>();
+  /** Uploaded ciphertext by attachment id: what the storage bucket would hold. */
+  readonly files = new Map<string, { matchId: string; bytes: Uint8Array<ArrayBuffer> }>();
+  /** Upload links handed out, with the length each must be. */
+  readonly #uploads = new Map<string, { attachmentId: string; byteLength: number }>();
   /** Lets a test tamper with the next bundle. */
   tamper: ((bundle: KeyBundle) => KeyBundle) | undefined;
   #n = 0;
@@ -141,7 +145,42 @@ export class FakeRelay {
         }
         return Promise.resolve(n);
       },
+      createAttachmentUpload: (matchId, kind, byteLength) => {
+        this.#other(matchId, accountId);
+        this.seen.push(JSON.stringify({ matchId, kind, byteLength }));
+        this.#n += 1;
+        const attachmentId = `aaaaaaaa-0000-4000-8000-${String(this.#n).padStart(12, '0')}`;
+        const uploadUrl = `https://storage.test/put/${attachmentId}`;
+        this.#uploads.set(uploadUrl, { attachmentId, byteLength });
+        this.files.set(attachmentId, { matchId, bytes: new Uint8Array() });
+        return Promise.resolve({ attachmentId, uploadUrl });
+      },
+      attachmentLink: (attachmentId) => {
+        const file = this.files.get(attachmentId);
+        if (!file || file.bytes.byteLength === 0) return Promise.reject(new ChatUnavailable());
+        this.#other(file.matchId, accountId);
+        return Promise.resolve(`https://storage.test/get/${attachmentId}`);
+      },
+      upload: (url, ciphertext) => {
+        const upload = this.#uploads.get(url);
+        const file = upload && this.files.get(upload.attachmentId);
+        if (!upload || !file || upload.byteLength !== ciphertext.byteLength)
+          return Promise.reject(new Error('upload refused'));
+        this.#uploads.delete(url);
+        file.bytes = ciphertext.slice();
+        return Promise.resolve();
+      },
+      download: (url) => {
+        const file = this.files.get(url.replace('https://storage.test/get/', ''));
+        if (!file) return Promise.reject(new ChatUnavailable());
+        return Promise.resolve(file.bytes.slice());
+      },
     };
+  }
+
+  /** The server deleting a file (30 days, unmatch, block). */
+  deleteFile(attachmentId: string): void {
+    this.files.delete(attachmentId);
   }
 
   /** Delivers to the server's store an envelope the test made up (garbage, replays…). */

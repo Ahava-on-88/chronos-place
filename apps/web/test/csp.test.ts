@@ -8,7 +8,9 @@ describe('buildCsp (ADR-0017, TASKS M1.9)', () => {
   const csp = buildCsp({ nonce: 'abc123', storage: 'https://media.example' });
 
   it('runs scripts only with this request’s nonce, never inline without one', () => {
-    expect(directive(csp, 'script-src')).toBe("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
+    expect(directive(csp, 'script-src')).toBe(
+      "script-src 'self' 'nonce-abc123' 'strict-dynamic' 'wasm-unsafe-eval'",
+    );
     expect(directive(csp, 'script-src')).not.toContain("'unsafe-inline'");
     expect(directive(csp, 'script-src')).not.toContain("'unsafe-eval'");
   });
@@ -16,6 +18,10 @@ describe('buildCsp (ADR-0017, TASKS M1.9)', () => {
   it('allows eval only in development, for hot reload', () => {
     const dev = buildCsp({ nonce: 'n', development: true });
     expect(directive(dev, 'script-src')).toContain("'unsafe-eval'");
+  });
+
+  it('plays voice notes only from the app and decrypted blobs', () => {
+    expect(directive(csp, 'media-src')).toBe("media-src 'self' blob:");
   });
 
   it('loads images from the app and the media store only', () => {
