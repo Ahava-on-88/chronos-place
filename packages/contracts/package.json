@@ -69,7 +69,7 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/microservices": "^12.6.3",
     "graphql": "^17.1.0",
-    "protobufjs": "^7.6.6",
+    "protobufjs": "^8.8.1",
     "rxjs": "^7.8.2",
     "zod": "^4.6.7"
   },
