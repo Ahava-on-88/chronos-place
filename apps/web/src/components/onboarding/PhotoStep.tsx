@@ -6,8 +6,9 @@
  * data (such as location) and holds it for review. Order is changed with buttons, not dragging
  * (WCAG 2.2: every drag has a button alternative).
  */
-import { gql, useMutation, useQuery } from '@apollo/client';
-import { useId, useRef, useState } from 'react';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { messageOf } from '@/lib/graphql-errors';
@@ -42,21 +43,24 @@ export function PhotoStep({ onFinish }: { onFinish: () => void }) {
   const [confirming, setConfirming] = useState<string | undefined>();
   const muted = { color: 'var(--color-text-muted)' };
 
-  useQuery<{ me: { photos: Photo[] } }>(MY_PHOTOS, {
+  const mine = useQuery(MY_PHOTOS as TypedDocumentNode<{ me: { photos: Photo[] } }>, {
     fetchPolicy: 'network-only',
-    onCompleted: (data) => {
-      setPhotos(data.me.photos);
-    },
-    onError: () => {
-      setPhotos([]);
-    },
   });
-  const [createUpload] = useMutation<{
-    createPhotoUpload: { uploadId: string; uploadUrl: string };
-  }>(CREATE_UPLOAD);
-  const [completeUpload] = useMutation<{ completePhotoUpload: Photo }>(COMPLETE_UPLOAD);
-  const [reorder] = useMutation<{ reorderPhotos: Photo[] }>(REORDER);
-  const [remove] = useMutation<{ deletePhoto: Photo[] }>(DELETE);
+  // Apollo Client 4 has no onCompleted/onError on useQuery: seed the local list once it arrives.
+  useEffect(() => {
+    const loaded = mine.data?.me.photos ?? (mine.error ? [] : undefined);
+    if (loaded) setPhotos((current) => current ?? loaded);
+  }, [mine.data, mine.error]);
+  const [createUpload] = useMutation(
+    CREATE_UPLOAD as TypedDocumentNode<{
+      createPhotoUpload: { uploadId: string; uploadUrl: string };
+    }>,
+  );
+  const [completeUpload] = useMutation(
+    COMPLETE_UPLOAD as TypedDocumentNode<{ completePhotoUpload: Photo }>,
+  );
+  const [reorder] = useMutation(REORDER as TypedDocumentNode<{ reorderPhotos: Photo[] }>);
+  const [remove] = useMutation(DELETE as TypedDocumentNode<{ deletePhoto: Photo[] }>);
 
   const list = photos ?? [];
   const full = list.length >= MAX_PHOTOS;

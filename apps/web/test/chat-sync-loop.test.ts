@@ -1,3 +1,4 @@
+import { CombinedGraphQLErrors } from '@apollo/client';
 import { describe, expect, it } from 'vitest';
 import { chatError } from '../src/lib/chat/graphql-api';
 import { ChatUnavailable, DeviceChanged } from '../src/lib/chat/api';
@@ -79,7 +80,8 @@ describe('the chat sync loop', () => {
 });
 
 describe('chat errors from the gateway', () => {
-  const graphql = (code: string) => ({ graphQLErrors: [{ extensions: { code } }] });
+  const graphql = (code: string) =>
+    new CombinedGraphQLErrors({ errors: [{ message: 'refused', extensions: { code } }] });
   it('maps the codes the engine acts on', () => {
     expect(chatError(graphql('CHAT_DEVICE_CHANGED'))).toBeInstanceOf(DeviceChanged);
     expect(chatError(graphql('NOT_FOUND'))).toBeInstanceOf(ChatUnavailable);

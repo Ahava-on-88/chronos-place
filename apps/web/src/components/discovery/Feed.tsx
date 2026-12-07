@@ -5,7 +5,8 @@
  * the feed is empty. Feed responses are never kept: the condition filter's state is the member's
  * own health-related setting, so every feed query runs with fetchPolicy `no-cache`.
  */
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
 import type { ConditionFilterState, FeedStatus } from '@chronos/contracts/graphql/types';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -39,7 +40,10 @@ interface FeedData {
 const muted = { color: 'var(--color-text-muted)' };
 
 export function Feed() {
-  const first = useQuery<FeedData>(FEED, { ...NO_CACHE, variables: { first: PAGE } });
+  const first = useQuery(FEED as TypedDocumentNode<FeedData>, {
+    ...NO_CACHE,
+    variables: { first: PAGE },
+  });
   const [queue, setQueue] = useState<CardProfile[]>([]);
   const [cursor, setCursor] = useState<{ after: string | null; more: boolean }>({
     after: null,
@@ -53,9 +57,11 @@ export function Feed() {
   const seen = useRef(new Set<string>());
   const refilling = useRef(false);
 
-  const [like, liking] = useMutation<{
-    like: { matched: boolean; match: { profile: { displayName: string } } | null };
-  }>(LIKE);
+  const [like, liking] = useMutation(
+    LIKE as TypedDocumentNode<{
+      like: { matched: boolean; match: { profile: { displayName: string } } | null };
+    }>,
+  );
   const [pass, passing] = useMutation(PASS);
   const [block, blockingCall] = useMutation(BLOCK);
   const [setArea, settingArea] = useMutation(SET_AREA);
@@ -79,7 +85,7 @@ export function Feed() {
     void first
       .refetch({ first: PAGE, after: cursor.after })
       .then((r) => {
-        take(r.data.feed);
+        if (r.data) take(r.data.feed);
       })
       .catch(() => undefined)
       .finally(() => {

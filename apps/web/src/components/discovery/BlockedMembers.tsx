@@ -4,7 +4,8 @@
  * Blocked members (TASKS M3.5, approved: first name only). Unblocking brings back no match or
  * likes; a member with no profile any more is left out.
  */
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
@@ -25,9 +26,12 @@ interface Blocked {
 const muted = { color: 'var(--color-text-muted)' };
 
 export function BlockedMembers() {
-  const { data, loading, error, refetch } = useQuery<{ blockedMembers: Blocked[] }>(BLOCKED, {
-    fetchPolicy: 'network-only',
-  });
+  const { data, loading, error, refetch } = useQuery(
+    BLOCKED as TypedDocumentNode<{ blockedMembers: Blocked[] }>,
+    {
+      fetchPolicy: 'network-only',
+    },
+  );
   const [pending, setPending] = useState<{ accountId: string; displayName: string } | null>(null);
   const [failure, setFailure] = useState<string | undefined>();
   const [unblock, unblocking] = useMutation(UNBLOCK);

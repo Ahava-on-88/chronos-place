@@ -13,15 +13,16 @@ import {
   ApolloClient,
   ApolloNextAppProvider,
   InMemoryCache,
-} from '@apollo/experimental-nextjs-app-support';
+} from '@apollo/client-integration-nextjs';
 import { persistedOperationLink, sessionRefreshLink } from '@/lib/apollo-links';
 import { refreshSession as refresh } from '@/lib/session';
 import { GRAPHQL_PATH } from '@/lib/session-refresh';
 
-function makeClient(): ApolloClient<unknown> {
+function makeClient() {
   return new ApolloClient({
-    // Results follow the approved operations' text exactly, which carries no __typename.
-    cache: new InMemoryCache({ addTypename: false }),
+    // The approved operations' text carries __typename on every object (scripts/operations-gen),
+    // so the gateway's results match what the cache expects.
+    cache: new InMemoryCache(),
     link: ApolloLink.from([
       sessionRefreshLink(refresh, () => {
         window.location.assign('/sign-in');

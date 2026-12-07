@@ -5,14 +5,17 @@
  * account. Deletion needs a fresh code to the member's own number and cannot be undone.
  * Open to members who have not finished onboarding too: their rights don't wait.
  */
-import { gql, useApolloClient, useMutation } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useApolloClient, useMutation } from '@apollo/client/react';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { messageOf } from '@/lib/graphql-errors';
 
-const EXPORT = gql(OPERATIONS.MyDataExport.text);
+const EXPORT: TypedDocumentNode<{ myDataExport: { generatedAt: string; json: string } }> = gql(
+  OPERATIONS.MyDataExport.text,
+);
 const REQUEST_CODE = gql(OPERATIONS.RequestAccountDeletionCode.text);
 const DELETE = gql(OPERATIONS.DeleteAccount.text);
 
@@ -35,9 +38,11 @@ export function YourData() {
   const [challengeId, setChallengeId] = useState<string | undefined>();
   const [code, setCode] = useState('');
   const [deleteError, setDeleteError] = useState<string | undefined>();
-  const [requestCode, { loading: sending }] = useMutation<{
-    requestAccountDeletionCode: { challengeId: string };
-  }>(REQUEST_CODE);
+  const [requestCode, { loading: sending }] = useMutation(
+    REQUEST_CODE as TypedDocumentNode<{
+      requestAccountDeletionCode: { challengeId: string };
+    }>,
+  );
   const [deleteAccount, { loading: deleting }] = useMutation(DELETE);
   const muted = { color: 'var(--color-text-muted)' };
 
@@ -47,9 +52,11 @@ export function YourData() {
     setDownloading(true);
     try {
       // Never cached in the browser: the file holds the member's number and date of birth.
-      const { data } = await client.query<{
-        myDataExport: { generatedAt: string; json: string };
-      }>({ query: EXPORT, fetchPolicy: 'no-cache' });
+      const { data } = await client.query({
+        query: EXPORT,
+        fetchPolicy: 'no-cache',
+      });
+      if (!data) throw new Error('no data');
       const blob = new Blob([data.myDataExport.json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

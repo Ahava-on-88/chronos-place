@@ -5,9 +5,12 @@ import {
   Kind,
   OperationTypeNode,
   parse,
+  print,
   validate,
   type OperationDefinitionNode,
 } from 'graphql';
+import { ApolloClient, ApolloLink, gql, InMemoryCache } from '@apollo/client';
+import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import manifest from '@/graphql/persisted-operations.json';
@@ -41,5 +44,27 @@ describe('approved operations (ADR-0021)', () => {
         fields.every((f) => (PUBLIC_MUTATIONS as readonly string[]).includes(f));
       expect(isPublic, name).toBe(sessionless.has(name));
     }
+  });
+});
+
+describe('approved operations match what Apollo Client sends (ADR-0021)', () => {
+  // Outside development the gateway runs the manifest's text for a hash, whatever the client sent.
+  // Apollo Client 4 always adds __typename and expects it back, so the manifest must carry it too.
+  it.each(Object.entries(OPERATIONS))('%s is sent exactly as approved', (_name, { text }) => {
+    expect(print(new InMemoryCache().transformDocument(gql(text)))).toBe(text);
+  });
+
+  it('sends the approved text on the wire and reads the result back from the cache', async () => {
+    let sent: string | undefined;
+    const client = new ApolloClient({
+      cache: new InMemoryCache(),
+      link: new ApolloLink((operation) => {
+        sent = print(operation.query);
+        return of({ data: { account: { __typename: 'Account', id: 'a', status: 'ACTIVE' } } });
+      }),
+    });
+    const { data } = await client.query({ query: gql(OPERATIONS.Account.text) });
+    expect(sent).toBe(OPERATIONS.Account.text);
+    expect(data).toEqual({ account: { __typename: 'Account', id: 'a', status: 'ACTIVE' } });
   });
 });

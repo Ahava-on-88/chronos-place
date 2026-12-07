@@ -1,4 +1,8 @@
-// Builds the approved-operations manifest (ADR-0021) from src/graphql/operations.graphql:
+// Builds the approved-operations manifest (ADR-0021) from src/graphql/operations.graphql.
+// Each operation gets __typename on every object selection, exactly as Apollo Client 4 adds it
+// before sending (it always does, and its cache needs it back), so the text the client sends is
+// the text the gateway runs for its hash.
+// Outputs:
 // - src/graphql/persisted-operations.json  {sha256: text}, mounted into the gateway as
 //   PERSISTED_OPERATIONS_PATH outside development;
 // - src/graphql/operations.generated.ts     {name: {hash, text}}, used by the web app.
@@ -6,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { addTypenameToDocument } from '@apollo/client/utilities';
 import { Kind, parse, print } from 'graphql';
 
 const dir = path.resolve(import.meta.dirname, '../src/graphql');
@@ -20,7 +25,9 @@ for (const definition of document.definitions) {
   }
   const name = definition.name.value;
   if (operations[name]) throw new Error(`duplicate operation name: ${name}`);
-  const text = print(definition);
+  const text = print(
+    addTypenameToDocument({ kind: Kind.DOCUMENT, definitions: [definition] }).definitions[0],
+  );
   const hash = createHash('sha256').update(text).digest('hex');
   operations[name] = { hash, text };
   manifest[hash] = text;

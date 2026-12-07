@@ -4,7 +4,8 @@
  * Selfie verification (TASKS M1.4, ADR-0022): consent, capture, upload, then the result.
  * Results are polled while a check runs. The photos go only to our gateway.
  */
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -36,10 +37,15 @@ const muted = { color: 'var(--color-text-muted)' };
 
 export function VerifySelfie() {
   const router = useRouter();
-  const verification = useQuery<{ verification: VerificationView }>(VERIFICATION, {
+  const verification = useQuery(
+    VERIFICATION as TypedDocumentNode<{ verification: VerificationView }>,
+    {
+      fetchPolicy: 'network-only',
+    },
+  );
+  const consent = useQuery(CONSENT as TypedDocumentNode<ConsentData>, {
     fetchPolicy: 'network-only',
   });
-  const consent = useQuery<ConsentData>(CONSENT, { fetchPolicy: 'network-only' });
   const [recordConsent, { loading: recording }] = useMutation(RECORD_CONSENT);
   const [requestReview, { loading: requesting }] = useMutation(REQUEST_REVIEW);
   const [camera, setCamera] = useState(false);

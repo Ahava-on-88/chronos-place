@@ -1,4 +1,5 @@
-import { ApolloLink, execute, gql, Observable, type FetchResult } from '@apollo/client';
+import { ApolloClient, ApolloLink, execute, gql, InMemoryCache } from '@apollo/client';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { persistedOperationLink, sessionRefreshLink } from '@/lib/apollo-links';
 import { createRefreshCoordinator, shouldRefresh } from '@/lib/session-refresh';
@@ -56,10 +57,11 @@ describe('refresh coordinator', () => {
 
 const ACCOUNT = gql(OPERATIONS.Account.text);
 
-function run(link: ApolloLink): Promise<FetchResult[]> {
+function run(link: ApolloLink): Promise<ApolloLink.Result[]> {
   return new Promise((resolve, reject) => {
-    const results: FetchResult[] = [];
-    execute(link, { query: ACCOUNT }).subscribe({
+    const results: ApolloLink.Result[] = [];
+    const client = new ApolloClient({ cache: new InMemoryCache(), link });
+    execute(link, { query: ACCOUNT }, { client }).subscribe({
       next: (r) => results.push(r),
       error: reject,
       complete: () => {
@@ -74,7 +76,7 @@ describe('links', () => {
     let seen: unknown;
     const terminal = new ApolloLink((op) => {
       seen = op.extensions['persistedQuery'];
-      return Observable.of({ data: { account: null } });
+      return of({ data: { account: null } });
     });
     await run(ApolloLink.from([persistedOperationLink, terminal]));
     expect(seen).toEqual({ version: 1, sha256Hash: OPERATIONS.Account.hash });
@@ -84,7 +86,7 @@ describe('links', () => {
     let calls = 0;
     const terminal = new ApolloLink(() => {
       calls += 1;
-      return Observable.of(
+      return of(
         calls === 1
           ? {
               errors: [
@@ -107,7 +109,7 @@ describe('links', () => {
     let calls = 0;
     const terminal = new ApolloLink(() => {
       calls += 1;
-      return Observable.of({
+      return of({
         errors: [{ message: 'Sign in to continue.', extensions: { code: 'UNAUTHENTICATED' } }],
       });
     });

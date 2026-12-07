@@ -1,5 +1,5 @@
-import { ApolloLink, Observable } from '@apollo/client';
-import { onError } from '@apollo/client/link/error';
+import { ApolloLink, CombinedGraphQLErrors, Observable } from '@apollo/client';
+import { ErrorLink } from '@apollo/client/link/error';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { shouldRefresh, type RefreshOutcome } from './session-refresh';
 
@@ -8,9 +8,11 @@ import { shouldRefresh, type RefreshOutcome } from './session-refresh';
  * manifest's text for that hash and refuses anything without one.
  */
 export const persistedOperationLink = new ApolloLink((operation, forward) => {
-  const entry = (OPERATIONS as Record<string, { hash: string } | undefined>)[
-    operation.operationName
-  ];
+  const name = operation.operationName;
+  const entry =
+    name === undefined
+      ? undefined
+      : (OPERATIONS as Record<string, { hash: string } | undefined>)[name];
   if (entry) operation.extensions['persistedQuery'] = { version: 1, sha256Hash: entry.hash };
   return forward(operation);
 });
@@ -23,9 +25,9 @@ export function sessionRefreshLink(
   refresh: () => Promise<RefreshOutcome>,
   onSignedOut: () => void,
 ): ApolloLink {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the replacement (`error`) arrives with Apollo Client 4; graphQLErrors is the documented 3.x API
-  return onError(({ graphQLErrors, operation, forward }) => {
-    const codes = (graphQLErrors ?? []).map((e) => e.extensions?.['code'] as string | undefined);
+  return new ErrorLink(({ error, operation, forward }) => {
+    if (!CombinedGraphQLErrors.is(error)) return undefined;
+    const codes = error.errors.map((e) => e.extensions?.['code'] as string | undefined);
     if (operation.getContext()['retriedAfterRefresh'] === true) return undefined;
     if (!shouldRefresh(operation.operationName, codes)) return undefined;
     return new Observable((observer) => {

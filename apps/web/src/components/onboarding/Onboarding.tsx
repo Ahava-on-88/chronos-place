@@ -5,13 +5,14 @@
  * halfway returns to the same step. Each step's heading takes focus when it appears, so screen
  * reader users hear where they are.
  */
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { skipToken, useMutation, useQuery } from '@apollo/client/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
-import { messageOf } from '@/lib/graphql-errors';
+import { codeOf, messageOf } from '@/lib/graphql-errors';
 import {
   type AccountStatus,
   afterActivation,
@@ -32,10 +33,6 @@ const SIGN_OUT = gql(OPERATIONS.SignOut.text);
 const PROFILE = gql(OPERATIONS.OnboardingProfile.text);
 const CREATE_PROFILE = gql(OPERATIONS.CreateProfile.text);
 
-const codeOf = (error: unknown): string | undefined =>
-  (error as { graphQLErrors?: { extensions?: { code?: string } }[] } | undefined)
-    ?.graphQLErrors?.[0]?.extensions?.code;
-
 const TITLES = {
   consent: { step: stepLabel('consent'), title: 'Before we begin' },
   dateOfBirth: { step: stepLabel('dateOfBirth'), title: 'Your date of birth' },
@@ -53,11 +50,15 @@ export function Onboarding() {
   const [error, setError] = useState<string | undefined>();
   // Under 18 ends the session, so the answer is kept here rather than asked for again.
   const [finalStatus, setFinalStatus] = useState<AccountStatus | undefined>();
-  const state = useQuery<OnboardingState>(STATE, { fetchPolicy: 'network-only' });
+  const state = useQuery(STATE as TypedDocumentNode<OnboardingState>, {
+    fetchPolicy: 'network-only',
+  });
   const [recordConsent, { loading: recording }] = useMutation(RECORD_CONSENT);
-  const [setDateOfBirth, { loading: saving }] = useMutation<{
-    setDateOfBirth: { id: string; status: AccountStatus };
-  }>(SET_DATE_OF_BIRTH);
+  const [setDateOfBirth, { loading: saving }] = useMutation(
+    SET_DATE_OF_BIRTH as TypedDocumentNode<{
+      setDateOfBirth: { id: string; status: AccountStatus };
+    }>,
+  );
   const [signOut] = useMutation(SIGN_OUT);
   const [walkthroughDone, setWalkthroughDone] = useState(false);
   const [createProfile, { loading: creating }] = useMutation(CREATE_PROFILE);
@@ -72,11 +73,10 @@ export function Onboarding() {
         ? onboardingStep(state.data)
         : undefined;
   // Once active: does the member have a profile yet? `me` answers PROFILE_REQUIRED if not.
-  const profile = useQuery<{ me: { id: string } }>(PROFILE, {
-    skip: accountStep !== 'active',
-    fetchPolicy: 'network-only',
-    errorPolicy: 'all',
-  });
+  const profile = useQuery(
+    PROFILE as TypedDocumentNode<{ me: { id: string } }>,
+    accountStep === 'active' ? { fetchPolicy: 'network-only', errorPolicy: 'all' } : skipToken,
+  );
   const noProfile = codeOf(profile.error) === 'PROFILE_REQUIRED';
   const next =
     accountStep !== 'active'

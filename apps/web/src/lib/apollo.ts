@@ -8,7 +8,7 @@ import {
   ApolloClient,
   InMemoryCache,
   registerApolloClient,
-} from '@apollo/experimental-nextjs-app-support';
+} from '@apollo/client-integration-nextjs';
 import { HttpLink } from '@apollo/client';
 import { config } from './config';
 
@@ -21,9 +21,6 @@ export const { getClient } = registerApolloClient(
         // Server-side fetches must never be cached by Next.js: responses can carry personal data.
         fetchOptions: { cache: 'no-store' },
       }),
-      defaultOptions: {
-        query: { errorPolicy: 'none' },
-        mutate: { errorPolicy: 'none' },
-      },
+      // errorPolicy stays at Apollo's default, 'none': any GraphQL error rejects the whole result.
     }),
 );
