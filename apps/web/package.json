@@ -15,7 +15,7 @@
     "test": "node scripts/operations-gen.mjs --check && node scripts/legal-gen.mjs --check && vitest run"
   },
   "dependencies": {
-    "@apollo/client": "^3.13.4",
+    "@apollo/client": "^4.3.9",
     "@apollo/experimental-nextjs-app-support": "^0.14.5",
     "@chronos/config": "workspace:*",
     "@chronos/contracts": "workspace:*",
