@@ -77,7 +77,7 @@
     "@bufbuild/buf": "^1.75.0",
     "@chronos/logger": "workspace:*",
     "@chronos/tsconfig": "workspace:*",
-    "@graphql-codegen/cli": "^7.4.3",
+    "@graphql-codegen/cli": "^8.0.0",
     "@graphql-codegen/typescript": "^7.0.1",
     "@grpc/grpc-js": "^1.14.7",
     "@grpc/proto-loader": "^0.8.1",
