@@ -17,7 +17,7 @@
     "test:privacy": "vitest run --config vitest.privacy.config.ts"
   },
   "dependencies": {
-    "@apollo/server": "^5.5.3",
+    "@apollo/server": "^5.5.4",
     "@as-integrations/fastify": "^3.1.0",
     "@chronos/config": "workspace:*",
     "@chronos/contracts": "workspace:*",
