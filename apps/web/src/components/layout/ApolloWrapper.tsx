@@ -23,6 +23,10 @@ function makeClient() {
     // The approved operations' text carries __typename on every object (scripts/operations-gen),
     // so the gateway's results match what the cache expects.
     cache: new InMemoryCache(),
+    // Apollo Client 4 turned this on by default, so a refetch sets `loading` again. Screens that
+    // show "Loading…" while loading would then unmount their forms on every save and lose the
+    // "Saved." status and any error. Keep Apollo 3's behaviour: `loading` covers the first load.
+    defaultOptions: { watchQuery: { notifyOnNetworkStatusChange: false } },
     link: ApolloLink.from([
       sessionRefreshLink(refresh, () => {
         window.location.assign('/sign-in');
