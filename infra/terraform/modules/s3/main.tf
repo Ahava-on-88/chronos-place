@@ -263,6 +263,9 @@ resource "aws_cloudfront_origin_access_control" "assets" {
 # ---------------------------------------------------------------------------
 # CloudFront distribution: media
 # ---------------------------------------------------------------------------
+# Accepted risk (decided 2026-12-14): no web firewall (WAF) on the CloudFront sites while only
+# dev exists, to avoid the monthly cost. Add one before real members use the app.
+#trivy:ignore:aws-cloudfront-enable-waf:exp:2027-06-30
 resource "aws_cloudfront_distribution" "media" {
   enabled             = true
   price_class         = "PriceClass_200" # covers Africa, Europe, NA, APAC
@@ -321,6 +324,8 @@ resource "aws_cloudfront_distribution" "media" {
 # ---------------------------------------------------------------------------
 # CloudFront distribution: assets (web app static files)
 # ---------------------------------------------------------------------------
+# No web firewall here either; see the note on the media distribution.
+#trivy:ignore:aws-cloudfront-enable-waf:exp:2027-06-30
 resource "aws_cloudfront_distribution" "assets" {
   enabled             = true
   price_class         = "PriceClass_200"
