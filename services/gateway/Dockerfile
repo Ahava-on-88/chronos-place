@@ -13,7 +13,7 @@ RUN pnpm --filter @chronos/gateway deploy --prod --legacy /out
 
 # checkov:skip=CKV_DOCKER_2: no HEALTHCHECK, distroless has no shell or curl; Kubernetes runs the HTTP and gRPC probes
 # Distroless: no shell, no package manager, runs as user 65532. Pinned by digest.
-FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:ec2313763dd43931543bd03830466e0c409ce73a487e8d46f10db72d3b816c1c
+FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:985b7a195968208e02e7af9713e0941b395b71a0cc861f218991076a73a28533
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out /app
 ENV NODE_ENV=production
