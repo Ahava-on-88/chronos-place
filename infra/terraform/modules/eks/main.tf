@@ -428,6 +428,7 @@ resource "aws_iam_role_policy" "karpenter" {
 resource "aws_sqs_queue" "karpenter_interruption" {
   name                      = "${local.cluster_name}-karpenter-interruptions"
   message_retention_seconds = 300
+  sqs_managed_sse_enabled   = true # encrypt messages at rest (Trivy AWS-0096)
 
   tags = local.common_tags
 }
