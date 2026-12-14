@@ -109,7 +109,8 @@ describe('requestOtp', () => {
     await h.service.requestOtp(syntheticPhone(), client());
     const error = await rejection(h.service.requestOtp(syntheticPhone(), client()));
     expect(error).toBeInstanceOf(OtpRateLimitedError);
-    expect((error as OtpRateLimitedError).retryAfterSeconds).toBe(60);
+    if (!(error instanceof OtpRateLimitedError)) throw new Error('not rate limited');
+    expect(error.retryAfterSeconds).toBe(60);
     h.clock.advance(60);
     await expect(h.service.requestOtp(syntheticPhone(), client())).resolves.toBeDefined();
   });

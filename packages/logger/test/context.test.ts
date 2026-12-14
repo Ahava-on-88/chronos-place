@@ -1,6 +1,6 @@
 import { context, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
-import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
+import { TracerProvider } from '@opentelemetry/sdk-trace';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { currentRequestId, resolveRequestId, runWithRequestId } from '../src/index.js';
 import { capture } from './helpers.js';
@@ -54,7 +54,7 @@ describe('request ids', () => {
 
 describe('trace correlation', () => {
   const manager = new AsyncLocalStorageContextManager();
-  const provider = new BasicTracerProvider();
+  const provider = new TracerProvider();
 
   beforeAll(() => {
     context.setGlobalContextManager(manager.enable());

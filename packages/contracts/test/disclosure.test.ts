@@ -224,6 +224,7 @@ describe('over real gRPC with NestJS', () => {
       ),
       url,
     };
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest declares its options as classes but documents plain objects; nothing checks them with instanceof
     app = await NestFactory.createMicroservice(FakeModule, {
       transport: Transport.GRPC,
       options,

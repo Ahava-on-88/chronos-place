@@ -1,4 +1,4 @@
-import { BasicTracerProvider, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { TracerProvider, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
 import { ScrubbingSpanExporter } from '@chronos/service-kit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPrivacyHarness, type Finding, type PrivacyHarness } from '../src/index.js';
@@ -109,15 +109,17 @@ describe('planted leaks are detected', () => {
       'user.email': harness.markers.email(),
       conditions: harness.markers.conditionCode(),
     };
-    const unscrubbed = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(harness.traces)],
+    const unscrubbed = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: harness.traces })],
     });
     unscrubbed.getTracer('t').startSpan('work').setAttributes(attributes).end();
     expect(sinksOf(harness.scan())).toEqual(['traces']);
 
     const clean = createPrivacyHarness({ seed: 'scrubbed-trace' });
-    const scrubbed = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(new ScrubbingSpanExporter(clean.traces))],
+    const scrubbed = new TracerProvider({
+      spanProcessors: [
+        new SimpleSpanProcessor({ exporter: new ScrubbingSpanExporter(clean.traces) }),
+      ],
     });
     const span = scrubbed.getTracer('t').startSpan('work');
     span.setAttributes({

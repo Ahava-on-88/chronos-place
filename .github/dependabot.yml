@@ -22,6 +22,10 @@ updates:
       # Types must match the Node.js runtime major (.nvmrc), not the newest Node.
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
+      # ts-proto registers its Timestamp <-> Date wrapper on the protobufjs that @grpc/proto-loader
+      # loads; a different major gets its own copy and every gRPC date arrives empty.
+      - dependency-name: protobufjs
+        update-types: [version-update:semver-major]
   # The chat crypto crate (ADR-0028): vodozemac advisories must land quickly.
   - package-ecosystem: cargo
     directory: /packages/chat-crypto
