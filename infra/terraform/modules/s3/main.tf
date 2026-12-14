@@ -222,6 +222,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "media" {
     noncurrent_version_expiration {
       noncurrent_days = 30
     }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
 }
 
@@ -237,6 +240,37 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
     }
     noncurrent_version_expiration {
       noncurrent_days = 30
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
+# Assets and the erasure ledger keep every object; their rule only clears
+# unfinished uploads (Checkov CKV2_AWS_61). Object Lock still protects the ledger.
+resource "aws_s3_bucket_lifecycle_configuration" "assets" {
+  bucket = aws_s3_bucket.assets.id
+
+  rule {
+    id     = "abort-incomplete-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "erasure_ledger" {
+  bucket = aws_s3_bucket.erasure_ledger.id
+
+  rule {
+    id     = "abort-incomplete-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
     }
   }
 }
@@ -267,6 +301,8 @@ resource "aws_cloudfront_origin_access_control" "assets" {
 # dev exists, to avoid the monthly cost. Add one before real members use the app.
 #trivy:ignore:aws-cloudfront-enable-waf:exp:2027-06-30
 resource "aws_cloudfront_distribution" "media" {
+  #checkov:skip=CKV2_AWS_47:No WAF while only dev exists; accepted by the owner on 2026-12-14
+  #checkov:skip=CKV_AWS_305:Member media has no home page; only signed object paths are served
   enabled             = true
   price_class         = "PriceClass_200" # covers Africa, Europe, NA, APAC
   default_root_object = ""
@@ -327,6 +363,7 @@ resource "aws_cloudfront_distribution" "media" {
 # No web firewall here either; see the note on the media distribution.
 #trivy:ignore:aws-cloudfront-enable-waf:exp:2027-06-30
 resource "aws_cloudfront_distribution" "assets" {
+  #checkov:skip=CKV2_AWS_47:No WAF while only dev exists; accepted by the owner on 2026-12-14
   enabled             = true
   price_class         = "PriceClass_200"
   default_root_object = "index.html"

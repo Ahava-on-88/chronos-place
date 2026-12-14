@@ -107,6 +107,8 @@ resource "aws_security_group" "cluster" {
 # set public_access_cidrs, or turn public_api_access off. The module default keeps it off.
 # nosemgrep: terraform.lang.security.eks-public-endpoint-enabled.eks-public-endpoint-enabled
 resource "aws_eks_cluster" "this" {
+  #checkov:skip=CKV_AWS_38:Public endpoint accepted for dev by the owner on 2026-12-14; access still needs AWS credentials
+  #checkov:skip=CKV_AWS_39:Public endpoint accepted for dev by the owner on 2026-12-14; revisit with a VPN
   name     = local.cluster_name
   role_arn = aws_iam_role.cluster.arn
   version  = var.kubernetes_version
@@ -462,7 +464,7 @@ resource "aws_sqs_queue_policy" "karpenter_interruption" {
 # CloudWatch log group for control plane logs
 resource "aws_cloudwatch_log_group" "eks" {
   name              = "/aws/eks/${local.cluster_name}/cluster"
-  retention_in_days = 90
+  retention_in_days = 365 # keep a year of logs (Checkov CKV_AWS_338)
   kms_key_id        = var.kms_key_arn
 
   tags = local.common_tags

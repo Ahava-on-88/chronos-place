@@ -51,6 +51,19 @@ resource "aws_kms_key" "state" {
   deletion_window_in_days = 30
   enable_key_rotation     = true
   tags                    = local.tags
+
+  # Explicit key policy (Checkov CKV2_AWS_64). Same access as the AWS default:
+  # the account's IAM policies decide who may use the key.
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AccountIAMPolicies"
+      Effect    = "Allow"
+      Principal = { AWS = "arn:aws:iam::${local.account_id}:root" }
+      Action    = "kms:*"
+      Resource  = "*"
+    }]
+  })
 }
 
 resource "aws_kms_alias" "state" {
@@ -98,6 +111,20 @@ resource "aws_s3_bucket_object_lock_configuration" "state" {
     default_retention {
       mode = "GOVERNANCE"
       days = 90
+    }
+  }
+}
+
+# Keeps every state version; the rule only clears unfinished uploads (Checkov CKV2_AWS_61).
+resource "aws_s3_bucket_lifecycle_configuration" "state" {
+  bucket = aws_s3_bucket.state.id
+
+  rule {
+    id     = "abort-incomplete-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
     }
   }
 }
