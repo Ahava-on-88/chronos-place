@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SignOut } from '@/components/chat/SignOut';
 import { BlockedMembers } from '@/components/discovery/BlockedMembers';
 
 export const metadata: Metadata = { title: 'Profile' };
@@ -28,6 +29,9 @@ export default function ProfilePage() {
       </p>
       <div className="mt-8">
         <BlockedMembers />
+      </div>
+      <div className="mt-8">
+        <SignOut />
       </div>
     </section>
   );

@@ -13,7 +13,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "/chat-crypto/chronos_chat_crypto.js": ["./src/types/chat-crypto-module.d.ts"]
     },
     "noEmit": true,
     "types": ["node"],

@@ -90,6 +90,16 @@ export class ChatVault {
     );
   }
 
+  /** Bytes (a photo or voice note), sealed as they are rather than as JSON. */
+  async getBytes(key: string): Promise<Uint8Array<ArrayBuffer> | undefined> {
+    const sealed = await this.#store.get(key);
+    return isSealed(sealed) ? this.#open(sealed, key) : undefined;
+  }
+
+  async putBytes(key: string, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
+    await this.#store.put(key, await this.#seal(bytes, key));
+  }
+
   delete(key: string): Promise<void> {
     return this.#store.delete(key);
   }

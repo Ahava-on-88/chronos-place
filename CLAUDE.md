@@ -113,6 +113,7 @@ pnpm new:service <name>      # generate a service from the template (--restricte
 pnpm test:service-template   # build, run, harden-check and scan a generated service image (needs Docker)
 pnpm contracts:gen           # generate TypeScript from the protobuf contracts (also runs in build/test)
 pnpm --filter @chronos/web operations:gen   # rebuild the approved-operations manifest after editing apps/web/src/graphql/operations.graphql
+pnpm --filter @chronos/web chat-crypto:install # copy the built chat encryption module (pnpm --filter @chronos/chat-crypto build:wasm) into public/chat-crypto
 pnpm --filter @chronos/web legal:gen        # rebuild the /terms and /privacy texts after an approved change to docs/legal/<version>.md
 pnpm --filter @chronos/disclosure-service vault:replay-ledger   # after ANY vault restore, before traffic: re-erase every subject in the erasure ledger (ADR-0014)
 ```

@@ -42,6 +42,8 @@ export class ChatUnavailable extends Error {
   }
 }
 
+export type AttachmentKind = 'PHOTO' | 'VOICE';
+
 export interface ChatApi {
   publishKeys(input: {
     identityKey: string;
@@ -60,4 +62,15 @@ export interface ChatApi {
   }): Promise<{ id: string; sentAt: string }>;
   list(deviceId: string, after?: string): Promise<{ envelopes: ReceivedEnvelope[]; next?: string }>;
   ack(deviceId: string, envelopeIds: string[]): Promise<number>;
+  /** A 10-minute link to upload one encrypted file of exactly byteLength bytes (ADR-0032). */
+  createAttachmentUpload(
+    matchId: string,
+    kind: AttachmentKind,
+    byteLength: number,
+  ): Promise<{ attachmentId: string; uploadUrl: string }>;
+  /** A 5-minute download link. ChatUnavailable when the file is gone (30 days, unmatch, block). */
+  attachmentLink(attachmentId: string): Promise<string>;
+  /** Sends the ciphertext to the storage link; the storage service never sees a key. */
+  upload(url: string, ciphertext: Uint8Array<ArrayBuffer>): Promise<void>;
+  download(url: string): Promise<Uint8Array<ArrayBuffer>>;
 }

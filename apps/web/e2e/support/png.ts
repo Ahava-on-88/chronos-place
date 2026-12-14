@@ -36,3 +36,13 @@ export function solidPng(size: number, [r, g, b]: [number, number, number]): Buf
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
+
+/** The same PNG with a tEXt chunk after the header, standing in for camera metadata. */
+export function withTextChunk(png: Buffer, text: string): Buffer {
+  const afterHeader = 8 + 25;
+  return Buffer.concat([
+    png.subarray(0, afterHeader),
+    chunk('tEXt', Buffer.from(`Comment\0${text}`, 'latin1')),
+    png.subarray(afterHeader),
+  ]);
+}

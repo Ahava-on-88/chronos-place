@@ -3,7 +3,10 @@
 /** The member's matches (TASKS M3.5): photo, name, when, and Unmatch or Block, each confirmed. */
 import { gql, type TypedDocumentNode } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
+import Link from 'next/link';
 import { useState } from 'react';
+import { CHAT_COPY } from '@/components/chat/chat-copy';
+import { PastMatches } from '@/components/chat/PastMatches';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { shortDate } from '@/lib/discovery';
@@ -96,6 +99,17 @@ export function Matches() {
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
+                  <Link
+                    href={`/chat/${m.id}`}
+                    aria-label={`${CHAT_COPY.message} ${m.profile.displayName}`}
+                    className="touch-target inline-flex items-center justify-center rounded-lg px-3 text-sm font-semibold"
+                    style={{
+                      backgroundColor: 'var(--color-primary)',
+                      color: 'var(--color-text-on-brand)',
+                    }}
+                  >
+                    {CHAT_COPY.message}
+                  </Link>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -142,6 +156,7 @@ export function Matches() {
           void confirm();
         }}
       />
+      <PastMatches />
     </>
   );
 }

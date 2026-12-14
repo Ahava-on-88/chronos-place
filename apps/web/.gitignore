@@ -1,0 +1,3 @@
+
+# Built chat encryption module (pnpm --filter @chronos/web chat-crypto:install)
+public/chat-crypto/

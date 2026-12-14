@@ -25,7 +25,7 @@
   "dependencies": {
     "@chronos/contracts": "workspace:*",
     "@chronos/logger": "workspace:*",
-    "@platformatic/kafka": "2.20.0"
+    "@platformatic/kafka": "2.21.0"
   },
   "devDependencies": {
     "@chronos/config": "workspace:*",

@@ -182,6 +182,11 @@ test('reloads and says so when another device saved first', async ({ page }) => 
   await expect(
     page.getByRole('heading', { name: 'Your health profile', exact: true }),
   ).toBeVisible();
+  // The page has loaded version 1 before the other device saves (the heading alone shows early).
+  await expect
+    .poll(() => gateway.calls.filter((c) => c.operationName === 'HealthPage').length)
+    .toBeGreaterThan(0);
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   gateway.bump(); // another device saves
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: /./ })).toHaveText(
