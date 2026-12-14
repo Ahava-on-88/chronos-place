@@ -101,6 +101,11 @@ resource "aws_security_group" "cluster" {
 # ---------------------------------------------------------------------------
 # EKS Cluster
 # ---------------------------------------------------------------------------
+# Accepted risk (decided 2026-12-14, dev only): dev turns on the public API endpoint open to every
+# address, because the team has no fixed IP. Every request still needs AWS credentials that EKS
+# authorises. Revisit before real members use the app: put a VPN with a fixed address in front and
+# set public_access_cidrs, or turn public_api_access off. The module default keeps it off.
+# nosemgrep: terraform.lang.security.eks-public-endpoint-enabled.eks-public-endpoint-enabled
 resource "aws_eks_cluster" "this" {
   name     = local.cluster_name
   role_arn = aws_iam_role.cluster.arn
@@ -110,8 +115,10 @@ resource "aws_eks_cluster" "this" {
     subnet_ids              = concat(var.private_subnet_ids, var.public_subnet_ids)
     security_group_ids      = [aws_security_group.cluster.id]
     endpoint_private_access = true
-    endpoint_public_access  = var.public_api_access
-    public_access_cidrs     = var.public_api_access ? var.public_access_cidrs : []
+    #trivy:ignore:aws-eks-no-public-cluster-access:exp:2027-06-30
+    endpoint_public_access = var.public_api_access
+    #trivy:ignore:aws-eks-no-public-cluster-access-to-cidr:exp:2027-06-30
+    public_access_cidrs = var.public_api_access ? var.public_access_cidrs : []
   }
 
   encryption_config {
