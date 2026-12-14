@@ -8,13 +8,19 @@ import { resourceAttributesEnvDetector, serviceNameEnvDetector } from '@opentele
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { BatchSpanProcessor, type ReadableSpan, type SpanExporter } from '@opentelemetry/sdk-trace';
 
-/** Attribute keys dropped outright: they carry query text or raw URLs with query strings. */
+/**
+ * Attribute keys dropped outright: they carry query text or raw URLs. A raw path can hold whatever
+ * a caller put in it (an unmatched route is recorded as sent), so only the method and status stay.
+ */
 const EXTRA_REDACT = [
   'db.statement',
   'db.query.text',
   'db.query.parameter',
   'url.query',
+  'url.path',
+  'url.full',
   'http.target',
+  'http.url',
   // Error text and stacks can echo input values; the error type and the status code are kept.
   'exception.message',
   'exception.stacktrace',
