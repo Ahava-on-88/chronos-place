@@ -1,6 +1,7 @@
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   type S3Client,
 } from '@aws-sdk/client-s3';
@@ -74,21 +75,27 @@ export async function startTestS3(): Promise<TestS3> {
 }
 
 /**
- * SeaweedFS opens its S3 port before its volume servers can take writes, so the first upload to a
- * new bucket can fail with a 500 (the intermittent CI failures in the photo tests). Wait until a
- * small write to the bucket succeeds, then remove it.
+ * SeaweedFS opens its S3 port before its volume servers are ready: right after start, the first
+ * writes to a new bucket, and the first reads back from it, can fail with a 500 (the intermittent
+ * CI failures in the photo and erasure tests). Wait until several small objects, spread over the
+ * bucket's new volumes, can be written, read back and deleted, then carry on.
  */
 async function waitUntilWritable(client: S3Client, Bucket: string): Promise<void> {
-  const Key = `readiness-probe-${crypto.randomUUID()}`;
   const deadline = Date.now() + 60_000;
   for (;;) {
+    const keys = Array.from({ length: 8 }, () => `readiness-probe-${crypto.randomUUID()}`);
     try {
-      await client.send(new PutObjectCommand({ Bucket, Key, Body: 'ready' }));
-      await client.send(new DeleteObjectCommand({ Bucket, Key }));
+      for (const Key of keys)
+        await client.send(new PutObjectCommand({ Bucket, Key, Body: 'ready' }));
+      for (const Key of keys) {
+        const object = await client.send(new GetObjectCommand({ Bucket, Key }));
+        await object.Body?.transformToByteArray();
+      }
+      for (const Key of keys) await client.send(new DeleteObjectCommand({ Bucket, Key }));
       return;
     } catch (error) {
       if (Date.now() > deadline) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
   }
 }
