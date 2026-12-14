@@ -69,7 +69,19 @@ export async function startTestS3(): Promise<TestS3> {
       if (name !== 'BucketAlreadyOwnedByYou' && name !== 'BucketAlreadyExists') throw error;
     });
   }
-  for (const Bucket of [uploadBucket, mediaBucket]) await waitUntilWritable(client, Bucket);
+  try {
+    for (const Bucket of [uploadBucket, mediaBucket]) await waitUntilWritable(client, Bucket);
+  } catch (error) {
+    // Keep the store's own account of why it refused, so a CI failure can be diagnosed.
+    if (container) {
+      const logs = await recentLogs(container);
+      await container.stop();
+      throw new Error(`the test S3 store never became writable; its last log lines:\n${logs}`, {
+        cause: error,
+      });
+    }
+    throw error;
+  }
   return {
     endpoint,
     accessKeyId,
@@ -108,4 +120,14 @@ async function waitUntilWritable(client: S3Client, Bucket: string): Promise<void
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
   }
+}
+
+/** The last lines the container has logged (synthetic test data only). */
+async function recentLogs(container: StartedTestContainer): Promise<string> {
+  const stream = await container.logs({ tail: 80 });
+  const lines: string[] = [];
+  stream.on('data', (chunk: Buffer | string) => lines.push(chunk.toString()));
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  stream.destroy();
+  return lines.join('');
 }
