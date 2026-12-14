@@ -88,11 +88,11 @@ resource "aws_security_group" "cluster" {
   vpc_id      = var.vpc_id
 
   egress {
-    description = "Allow all outbound (control plane → nodes)"
+    description = "Outbound to the VPC only (control plane to nodes and webhooks; Trivy AWS-0104)"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.vpc_cidr]
   }
 
   tags = merge(local.common_tags, { Name = "${local.cluster_name}-cluster-sg" })

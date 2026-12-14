@@ -107,6 +107,7 @@ module "eks" {
   prefix             = local.prefix
   env                = local.env
   vpc_id             = module.vpc.vpc_id
+  vpc_cidr           = module.vpc.vpc_cidr
   private_subnet_ids = module.vpc.private_subnet_ids
   public_subnet_ids  = module.vpc.public_subnet_ids
   kms_key_arn        = module.kms.logs_key_arn # EKS secrets + EBS
