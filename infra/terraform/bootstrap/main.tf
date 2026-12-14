@@ -62,10 +62,10 @@ resource "aws_kms_alias" "state" {
 # S3 state bucket
 # ---------------------------------------------------------------------------
 resource "aws_s3_bucket" "state" {
-  bucket        = "chronos-terraform-state-${local.account_id}"
-  force_destroy = false
+  bucket              = "chronos-terraform-state-${local.account_id}"
+  force_destroy       = false
   object_lock_enabled = true
-  tags          = local.tags
+  tags                = local.tags
 }
 
 resource "aws_s3_bucket_public_access_block" "state" {

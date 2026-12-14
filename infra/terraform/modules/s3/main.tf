@@ -59,13 +59,13 @@ resource "aws_s3_bucket" "logs" {
 }
 
 resource "aws_s3_bucket" "erasure_ledger" {
-  bucket        = "${var.prefix}-${var.env}-erasure-ledger-${local.account_id}"
-  force_destroy = false # NEVER force-destroy the ledger
+  bucket              = "${var.prefix}-${var.env}-erasure-ledger-${local.account_id}"
+  force_destroy       = false # NEVER force-destroy the ledger
   object_lock_enabled = true
   tags = merge(local.common_tags, {
-    Name                   = "${var.prefix}-${var.env}-erasure-ledger"
-    "chronos:data-class"   = "restricted"
-    "chronos:object-lock"  = "compliance"
+    Name                  = "${var.prefix}-${var.env}-erasure-ledger"
+    "chronos:data-class"  = "restricted"
+    "chronos:object-lock" = "compliance"
   })
 }
 
@@ -468,19 +468,19 @@ data "aws_iam_policy_document" "erasure_ledger_bucket_policy" {
 }
 
 resource "aws_s3_bucket_policy" "media" {
-  bucket = aws_s3_bucket.media.id
-  policy = data.aws_iam_policy_document.media_bucket_policy.json
+  bucket     = aws_s3_bucket.media.id
+  policy     = data.aws_iam_policy_document.media_bucket_policy.json
   depends_on = [aws_s3_bucket_public_access_block.media]
 }
 
 resource "aws_s3_bucket_policy" "assets" {
-  bucket = aws_s3_bucket.assets.id
-  policy = data.aws_iam_policy_document.assets_bucket_policy.json
+  bucket     = aws_s3_bucket.assets.id
+  policy     = data.aws_iam_policy_document.assets_bucket_policy.json
   depends_on = [aws_s3_bucket_public_access_block.assets]
 }
 
 resource "aws_s3_bucket_policy" "erasure_ledger" {
-  bucket = aws_s3_bucket.erasure_ledger.id
-  policy = data.aws_iam_policy_document.erasure_ledger_bucket_policy.json
+  bucket     = aws_s3_bucket.erasure_ledger.id
+  policy     = data.aws_iam_policy_document.erasure_ledger_bucket_policy.json
   depends_on = [aws_s3_bucket_public_access_block.erasure_ledger]
 }

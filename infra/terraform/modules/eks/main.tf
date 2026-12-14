@@ -43,8 +43,8 @@ locals {
   cluster_name = "${var.prefix}-${var.env}"
 
   common_tags = merge(var.tags, {
-    "chronos:module"              = "eks"
-    "chronos:env"                 = var.env
+    "chronos:module"                              = "eks"
+    "chronos:env"                                 = var.env
     "kubernetes.io/cluster/${local.cluster_name}" = "owned"
   })
 }
@@ -297,7 +297,7 @@ locals {
       version = var.addon_versions.vpc_cni
     }
     aws-ebs-csi-driver = {
-      version            = var.addon_versions.ebs_csi_driver
+      version                  = var.addon_versions.ebs_csi_driver
       service_account_role_arn = aws_iam_role.ebs_csi_driver.arn
     }
     eks-pod-identity-agent = {
@@ -309,10 +309,10 @@ locals {
 resource "aws_eks_addon" "addons" {
   for_each = local.addons
 
-  cluster_name             = aws_eks_cluster.this.name
-  addon_name               = each.key
-  addon_version            = each.value.version
-  service_account_role_arn = try(each.value.service_account_role_arn, null)
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = each.key
+  addon_version               = each.value.version
+  service_account_role_arn    = try(each.value.service_account_role_arn, null)
   resolve_conflicts_on_update = "OVERWRITE"
 
   tags = local.common_tags
@@ -413,8 +413,8 @@ data "aws_iam_policy_document" "karpenter_permissions" {
   }
 
   statement {
-    sid     = "KarpenterInterruptionQueue"
-    effect  = "Allow"
+    sid    = "KarpenterInterruptionQueue"
+    effect = "Allow"
     actions = [
       "sqs:DeleteMessage",
       "sqs:GetQueueAttributes",

@@ -86,7 +86,7 @@ resource "aws_subnet" "private" {
 
   tags = merge(local.common_tags, {
     Name                              = "${var.prefix}-${var.env}-private-${local.azs[count.index]}"
-    "kubernetes.io/role/internal-elb" = "1" # internal ALB / NLB discovery
+    "kubernetes.io/role/internal-elb" = "1"                        # internal ALB / NLB discovery
     "karpenter.sh/discovery"          = "${var.prefix}-${var.env}" # Karpenter node discovery
   })
 }
