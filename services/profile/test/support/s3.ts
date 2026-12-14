@@ -38,7 +38,9 @@ export async function startTestS3(): Promise<TestS3> {
   let container: StartedTestContainer | undefined;
   let endpoint = env.TEST_S3_ENDPOINT;
   if (!endpoint) {
-    container = await new GenericContainer('chrislusf/seaweedfs:4.01')
+    // 4.01's filer sometimes never learned where freshly grown volumes were, so every read failed
+    // with "volume N not found" (seen in CI); a current release is used instead.
+    container = await new GenericContainer('chrislusf/seaweedfs:4.57')
       // Each bucket is its own collection and claims several volumes on first write; the default
       // eight volume slots can run out with two buckets, and writes then fail with a 500. Small
       // volumes and plenty of slots avoid that (nothing is preallocated, so disk use stays small).
