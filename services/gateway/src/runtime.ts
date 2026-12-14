@@ -14,6 +14,7 @@ import { DisclosureClient } from './disclosure/disclosure-client.js';
 import { DiscoveryClient } from './discovery/discovery-client.js';
 import { MatchingClient } from './matching/matching-client.js';
 import { MessagingClient } from './messaging/messaging-client.js';
+import { ModerationClient } from './moderation/moderation-client.js';
 import type { NudgeHub } from './chat/nudge-hub.js';
 import { RedisNudgeHub } from './chat/nudge-hub.js';
 import { ProfileClient } from './profile/profile-client.js';
@@ -33,6 +34,9 @@ export interface GatewayRuntime {
   matching: MatchingClient;
   discovery: DiscoveryClient;
   messaging: MessagingClient;
+  moderation: ModerationClient;
+  /** The key apps seal report evidence to; undefined only in development without one. */
+  moderationKey: { keyId: string; publicKey: string } | undefined;
   /** Chat nudges for members with a socket open on this replica (ADR-0029 g). */
   nudges: NudgeHub;
   /** Origins allowed to open the chat socket; undefined only in development. */
@@ -67,6 +71,7 @@ export function createGatewayRuntime(
     matching?: MatchingClient;
     discovery?: DiscoveryClient;
     messaging?: MessagingClient;
+    moderation?: ModerationClient;
     nudges?: NudgeHub;
     refreshLock?: RefreshLock;
     rateLimitStore?: RateLimitStore;
@@ -112,6 +117,12 @@ export function createGatewayRuntime(
       address: config.MESSAGING_GRPC_ADDRESS,
       credentials: grpcClientCredentials(config, 'messaging'),
     });
+  const moderation =
+    overrides.moderation ??
+    new ModerationClient({
+      address: config.MODERATION_GRPC_ADDRESS,
+      credentials: grpcClientCredentials(config, 'moderation'),
+    });
   const keys = new SigningKeyCache({
     fetch: async () =>
       (await identity.call<{ keys: { kid: string; jwkJson: string }[] }>('getSigningKeys', {}))
@@ -126,6 +137,13 @@ export function createGatewayRuntime(
       : PersistedOperations.fromFile(config.PERSISTED_OPERATIONS_PATH));
   if (!development && persistedOperations === undefined) {
     throw new Error('PERSISTED_OPERATIONS_PATH is required outside development');
+  }
+  const moderationKey =
+    config.MODERATION_KEY_ID && config.MODERATION_PUBLIC_KEY
+      ? { keyId: config.MODERATION_KEY_ID, publicKey: config.MODERATION_PUBLIC_KEY }
+      : undefined;
+  if (!development && moderationKey === undefined) {
+    throw new Error('MODERATION_KEY_ID and MODERATION_PUBLIC_KEY are required outside development');
   }
   if (!development && config.CHAT_SOCKET_ORIGINS === undefined) {
     throw new Error('CHAT_SOCKET_ORIGINS is required outside development');
@@ -167,6 +185,8 @@ export function createGatewayRuntime(
     matching,
     discovery: discoveryClient,
     messaging,
+    moderation,
+    moderationKey,
     nudges,
     chatSocketOrigins: config.CHAT_SOCKET_ORIGINS,
     keys,
@@ -183,6 +203,7 @@ export function createGatewayRuntime(
       matching.close();
       discoveryClient.close();
       messaging.close();
+      moderation.close();
       await nudges.close();
       redis?.disconnect();
     },

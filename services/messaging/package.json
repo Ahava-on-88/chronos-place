@@ -20,6 +20,8 @@
     "test:privacy": "vitest run --config vitest.privacy.config.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1177.0",
+    "@aws-sdk/s3-request-presigner": "^3.1177.0",
     "@chronos/config": "workspace:*",
     "@chronos/contracts": "workspace:*",
     "@chronos/events": "workspace:*",

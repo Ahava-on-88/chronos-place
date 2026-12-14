@@ -9,6 +9,7 @@ import { loadSync } from '@grpc/proto-loader';
 import { DISCOVERY_PROTO } from '../../src/discovery/discovery-client.js';
 import { MATCHING_PROTO } from '../../src/matching/matching-client.js';
 import { MESSAGING_PROTO } from '../../src/messaging/messaging-client.js';
+import { MODERATION_PROTO } from '../../src/moderation/moderation-client.js';
 import { GrpcFailure } from './fake-identity.js';
 
 type Handler = (request: Record<string, unknown>) => unknown;
@@ -98,5 +99,11 @@ export class FakeDiscovery extends FakeGrpcService {
 export class FakeMessaging extends FakeGrpcService {
   constructor() {
     super(MESSAGING_PROTO, 'chronos.messaging.v1.MessagingService');
+  }
+}
+
+export class FakeModeration extends FakeGrpcService {
+  constructor() {
+    super(MODERATION_PROTO, 'chronos.moderation.v1.ModerationService');
   }
 }

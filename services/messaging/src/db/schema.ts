@@ -108,6 +108,35 @@ export const envelopes = messaging.table(
   ],
 );
 
+/**
+ * An encrypted chat photo or voice note in storage (ADR-0032). The object is ciphertext under a
+ * random key; its file key lives only in the end-to-end encrypted message. Deleted 30 days after
+ * upload, or at once when the match ends, either member blocks, or either is erased.
+ */
+export const attachments = messaging.table(
+  'attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    uploaderId: uuid('uploader_id').notNull(),
+    recipientId: uuid('recipient_id').notNull(),
+    matchId: uuid('match_id').notNull(),
+    kind: text('kind', { enum: ['photo', 'voice'] }).notNull(),
+    byteLength: integer('byte_length').notNull(),
+    objectKey: text('object_key').notNull(),
+    createdAt,
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check('attachments_kind_check', sql`${t.kind} in ('photo', 'voice')`),
+    check('attachments_size_check', sql`${t.byteLength} between 1 and 10486784`),
+    uniqueIndex('attachments_object_unique').on(t.objectKey),
+    index('attachments_match_idx').on(t.matchId),
+    index('attachments_uploader_idx').on(t.uploaderId),
+    index('attachments_recipient_idx').on(t.recipientId),
+    index('attachments_expiry_idx').on(t.expiresAt),
+  ],
+);
+
 /** Events waiting to be published (only account.erasure_confirmed); same shape as matching's. */
 export const outbox = messaging.table(
   'outbox',

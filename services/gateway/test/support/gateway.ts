@@ -9,7 +9,12 @@ import { InMemoryRateLimitStore, type RateLimitStore } from '../../src/limits/ra
 import { createGatewayRuntime } from '../../src/runtime.js';
 import type { FakeIdentity } from './fake-identity.js';
 import type { FakeDisclosure } from './fake-disclosure.js';
-import type { FakeDiscovery, FakeMatching, FakeMessaging } from './fake-matching.js';
+import type {
+  FakeDiscovery,
+  FakeMatching,
+  FakeMessaging,
+  FakeModeration,
+} from './fake-matching.js';
 import { NudgeHub } from '../../src/chat/nudge-hub.js';
 import type { FakeProfile } from './fake-profile.js';
 
@@ -43,6 +48,7 @@ export async function startGateway(
     matching?: FakeMatching;
     discovery?: FakeDiscovery;
     messaging?: FakeMessaging;
+    moderation?: FakeModeration;
     /** Nudges are fed by the test; never Redis. */
     nudges?: NudgeHub;
     env?: Record<string, string>;
@@ -82,6 +88,7 @@ export async function startGateway(
       MATCHING_GRPC_ADDRESS: `127.0.0.1:${String(options.matching?.port ?? 1)}`,
       DISCOVERY_GRPC_ADDRESS: `127.0.0.1:${String(options.discovery?.port ?? 1)}`,
       MESSAGING_GRPC_ADDRESS: `127.0.0.1:${String(options.messaging?.port ?? 1)}`,
+      MODERATION_GRPC_ADDRESS: `127.0.0.1:${String(options.moderation?.port ?? 1)}`,
       TRUSTED_PROXY_HOPS: '0',
       // Not contacted: the refresh lock is in memory in these tests.
       REDIS_URL: 'redis://127.0.0.1:1',

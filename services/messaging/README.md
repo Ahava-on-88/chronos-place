@@ -21,6 +21,10 @@ The chat key directory and encrypted envelope relay (TASKS M4.2, [ADR-0028](../.
   - on `block.created` (the pair's envelopes, both ways);
   - on `account.erasure_requested` (device, keys, and envelopes sent or received, then `account.erasure_confirmed`);
   - by an hourly job for anything past 30 days.
+- **Photos and voice notes** ([ADR-0032](../../docs/adr/0032-chat-photos-and-voice-notes.md)): ciphertext only, in the private `CHAT_MEDIA_BUCKET` under random keys and always `application/octet-stream`.
+  - Upload links are signed for an exact length (10 minutes).
+  - Download links (5 minutes) go only to the two members of an active, unblocked match, once the upload has arrived.
+  - Files are deleted after 30 days, at once on unmatch or block, and on erasure. Without a bucket in development, files are kept in memory.
 - **Nudges:** each stored envelope publishes `{ accountId }` (the recipient only) to Redis `chronos:chat:waiting:v1`. Gateways turn it into a content-free `chatWaiting` on the member's WebSocket.
 - **Never logged:** ciphertext, keys and client message ids. Logs carry counts only, and errors are fixed sentences that never say whether someone blocked you.
 

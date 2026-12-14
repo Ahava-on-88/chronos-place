@@ -23,6 +23,7 @@ import { exportResolvers } from './graphql/export-resolvers.js';
 import { identityResolvers } from './graphql/identity-resolvers.js';
 import { matchingResolvers } from './graphql/matching-resolvers.js';
 import { chatResolvers } from './graphql/chat-resolvers.js';
+import { reportResolvers } from './graphql/report-resolvers.js';
 import { attachChatSocket } from './chat/chat-socket.js';
 import type { Server } from 'node:http';
 import { profileResolvers } from './graphql/profile-resolvers.js';
@@ -51,6 +52,7 @@ const defaultResolvers = (runtime: GatewayRuntime): ResolverMap =>
     matchingResolvers(runtime),
     discoveryResolvers(runtime),
     chatResolvers(runtime),
+    reportResolvers(runtime),
   );
 
 const SDL = readFileSync(schemaPath, 'utf8');

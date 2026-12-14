@@ -8,6 +8,7 @@ import { MESSAGING_ALLOW_LIST } from '../../src/allow-list.js';
 import { createAppModule } from '../../src/app.module.js';
 import { messagingConfig } from '../../src/config.js';
 import type { Nudges } from '../../src/messaging/nudges.js';
+import { InMemoryMediaStorage } from '../../src/messaging/media-storage.js';
 import { MatchingUnavailable, type Relationships } from '../../src/messaging/relationships.js';
 import { MESSAGING_PACKAGE, MESSAGING_PROTO } from '../../src/proto.js';
 
@@ -67,6 +68,14 @@ export interface MessagingClient {
   ackEnvelopes: Call<
     { accountId: string; deviceId: string; envelopeIds: string[] },
     { deleted: number }
+  >;
+  createAttachmentUpload: Call<
+    { accountId: string; otherAccountId: string; kind: number; byteLength: number },
+    { attachmentId: string; uploadUrl: string; expiresAt: unknown }
+  >;
+  getAttachmentLink: Call<
+    { accountId: string; attachmentId: string },
+    { downloadUrl: string; expiresAt: unknown }
   >;
 }
 
@@ -130,6 +139,7 @@ export async function startService(
   const bus = new InMemoryEventBus();
   const relationships = new FakeRelationships();
   const nudges = new RecordingNudges();
+  const media = new InMemoryMediaStorage();
   const grpcPort = await freePort();
   const service: RunningService = await bootstrapService({
     module: createAppModule({
@@ -137,6 +147,7 @@ export async function startService(
       subscriber: bus,
       relationships,
       nudges,
+      media,
       ...(options.now ? { now: options.now } : {}),
     }),
     extraConfig: messagingConfig,
@@ -168,6 +179,7 @@ export async function startService(
     bus,
     relationships,
     nudges,
+    media,
     stop: async () => {
       proxy.close();
       await service.shutdown('test');
