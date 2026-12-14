@@ -49,7 +49,32 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     pool,
     stop: async () => {
       await pool.end();
+      await waitForConnectionsToClose(container.getConnectionUri());
       await container.stop();
     },
   };
+}
+
+/**
+ * A pool resolves `end()` as soon as it has asked each connection to close, before the server has
+ * let them go. Stopping the container in that moment ends them with 57P01 ("terminating
+ * connection due to administrator command"), which Vitest reports as unhandled errors. So the
+ * container waits, briefly, until no other connection is left.
+ */
+async function waitForConnectionsToClose(url: string, timeoutMs = 5_000): Promise<void> {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const { rows } = await client.query<{ others: number }>(
+        `select count(*)::int as others from pg_stat_activity
+          where pid <> pg_backend_pid() and backend_type = 'client backend'`,
+      );
+      if ((rows[0]?.others ?? 0) === 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  } finally {
+    await client.end();
+  }
 }
