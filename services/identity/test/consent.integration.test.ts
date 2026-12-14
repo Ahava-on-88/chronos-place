@@ -162,8 +162,12 @@ describe('vault erasure relay', () => {
     const ids: string[] = [];
     for (let i = 0; i < n; i += 1) {
       const id = randomUUID();
+      // Due a second ago: the column defaults to Postgres now(), which has microseconds, while the
+      // relay compares with a JavaScript Date (milliseconds), so a row queued in the same
+      // millisecond could look not yet due.
       await db.pool.query(
-        'insert into identity.vault_erasure_requests (id, account_id) values ($1, $2)',
+        `insert into identity.vault_erasure_requests (id, account_id, next_attempt_at)
+         values ($1, $2, now() - interval '1 second')`,
         [id, randomUUID()],
       );
       ids.push(id);
