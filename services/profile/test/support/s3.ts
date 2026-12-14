@@ -1,4 +1,9 @@
-import { CreateBucketCommand, type S3Client } from '@aws-sdk/client-s3';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  PutObjectCommand,
+  type S3Client,
+} from '@aws-sdk/client-s3';
 import { loadConfig } from '@chronos/config';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { z } from 'zod';
@@ -53,6 +58,7 @@ export async function startTestS3(): Promise<TestS3> {
       if (name !== 'BucketAlreadyOwnedByYou' && name !== 'BucketAlreadyExists') throw error;
     });
   }
+  for (const Bucket of [uploadBucket, mediaBucket]) await waitUntilWritable(client, Bucket);
   return {
     endpoint,
     accessKeyId,
@@ -65,4 +71,24 @@ export async function startTestS3(): Promise<TestS3> {
       await container?.stop();
     },
   };
+}
+
+/**
+ * SeaweedFS opens its S3 port before its volume servers can take writes, so the first upload to a
+ * new bucket can fail with a 500 (the intermittent CI failures in the photo tests). Wait until a
+ * small write to the bucket succeeds, then remove it.
+ */
+async function waitUntilWritable(client: S3Client, Bucket: string): Promise<void> {
+  const Key = `readiness-probe-${crypto.randomUUID()}`;
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    try {
+      await client.send(new PutObjectCommand({ Bucket, Key, Body: 'ready' }));
+      await client.send(new DeleteObjectCommand({ Bucket, Key }));
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
 }
