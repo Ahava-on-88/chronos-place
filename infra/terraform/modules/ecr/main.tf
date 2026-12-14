@@ -52,7 +52,7 @@ resource "aws_ecr_repository" "repos" {
   }
 
   tags = merge(local.common_tags, {
-    Name = "${var.prefix}/${each.key}"
+    Name                 = "${var.prefix}/${each.key}"
     "chronos:restricted" = contains(var.restricted_service_names, each.key) ? "true" : "false"
   })
 }
@@ -70,10 +70,10 @@ resource "aws_ecr_lifecycle_policy" "repos" {
         rulePriority = 1
         description  = "Keep last 20 tagged images"
         selection = {
-          tagStatus   = "tagged"
+          tagStatus     = "tagged"
           tagPrefixList = ["v", "sha-"]
-          countType   = "imageCountMoreThan"
-          countNumber = 20
+          countType     = "imageCountMoreThan"
+          countNumber   = 20
         }
         action = { type = "expire" }
       },

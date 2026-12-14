@@ -86,7 +86,7 @@ resource "aws_subnet" "private" {
 
   tags = merge(local.common_tags, {
     Name                              = "${var.prefix}-${var.env}-private-${local.azs[count.index]}"
-    "kubernetes.io/role/internal-elb" = "1" # internal ALB / NLB discovery
+    "kubernetes.io/role/internal-elb" = "1"                        # internal ALB / NLB discovery
     "karpenter.sh/discovery"          = "${var.prefix}-${var.env}" # Karpenter node discovery
   })
 }
@@ -163,7 +163,7 @@ resource "aws_route_table_association" "private" {
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "flow_logs" {
   name              = "/aws/vpc/${var.prefix}-${var.env}/flow-logs"
-  retention_in_days = 90
+  retention_in_days = 365 # keep a year of logs (Checkov CKV_AWS_338)
   kms_key_id        = var.flow_log_kms_key_arn
 
   tags = local.common_tags

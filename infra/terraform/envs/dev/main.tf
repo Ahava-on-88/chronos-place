@@ -89,10 +89,10 @@ module "kms" {
 module "vpc" {
   source = "../../modules/vpc"
 
-  prefix             = local.prefix
-  env                = local.env
-  vpc_cidr           = "10.0.0.0/20"
-  single_nat_gateway = true # cost-saving for dev
+  prefix               = local.prefix
+  env                  = local.env
+  vpc_cidr             = "10.0.0.0/20"
+  single_nat_gateway   = true # cost-saving for dev
   flow_log_kms_key_arn = module.kms.logs_key_arn
 
   tags = local.common_tags
@@ -104,14 +104,14 @@ module "vpc" {
 module "eks" {
   source = "../../modules/eks"
 
-  prefix             = local.prefix
-  env                = local.env
-  vpc_id             = module.vpc.vpc_id
-  vpc_cidr           = module.vpc.vpc_cidr
-  private_subnet_ids = module.vpc.private_subnet_ids
-  public_subnet_ids  = module.vpc.public_subnet_ids
-  kms_key_arn        = module.kms.logs_key_arn # EKS secrets + EBS
-  public_api_access  = true
+  prefix              = local.prefix
+  env                 = local.env
+  vpc_id              = module.vpc.vpc_id
+  vpc_cidr            = module.vpc.vpc_cidr
+  private_subnet_ids  = module.vpc.private_subnet_ids
+  public_subnet_ids   = module.vpc.public_subnet_ids
+  kms_key_arn         = module.kms.logs_key_arn # EKS secrets + EBS
+  public_api_access   = true
   public_access_cidrs = var.allowed_cidr_blocks
 
   node_instance_types = ["t3.medium"]
@@ -128,10 +128,10 @@ module "eks" {
 module "aurora_core" {
   source = "../../modules/aurora"
 
-  prefix    = local.prefix
-  env       = local.env
-  tier      = "core"
-  vpc_id    = module.vpc.vpc_id
+  prefix     = local.prefix
+  env        = local.env
+  tier       = "core"
+  vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnet_ids
 
   allowed_security_group_ids = [module.eks.cluster_security_group_id]
@@ -234,11 +234,11 @@ module "s3" {
 module "secrets" {
   source = "../../modules/secrets"
 
-  prefix              = local.prefix
-  env                 = local.env
+  prefix                = local.prefix
+  env                   = local.env
   eks_oidc_provider_arn = module.eks.oidc_provider_arn
-  eks_oidc_issuer     = module.eks.oidc_provider_url
-  secrets_kms_key_arn = module.kms.key_arns["secrets"]
+  eks_oidc_issuer       = module.eks.oidc_provider_url
+  secrets_kms_key_arn   = module.kms.key_arns["secrets"]
 
   tags = local.common_tags
 }
@@ -249,10 +249,10 @@ module "secrets" {
 module "ecr" {
   source = "../../modules/ecr"
 
-  prefix    = local.prefix
-  env       = local.env
-  ecr_kms_key_arn   = module.kms.key_arns["ecr"]
-  ci_role_arns      = var.ci_role_arns
+  prefix             = local.prefix
+  env                = local.env
+  ecr_kms_key_arn    = module.kms.key_arns["ecr"]
+  ci_role_arns       = var.ci_role_arns
   eks_node_role_arns = [module.eks.node_role_arn]
 
   tags = local.common_tags

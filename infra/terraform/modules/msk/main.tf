@@ -36,6 +36,7 @@ locals {
 # Security group
 # ---------------------------------------------------------------------------
 resource "aws_security_group" "msk" {
+  #checkov:skip=CKV2_AWS_5:Attached to aws_msk_serverless_cluster.vpc_config, which Checkov does not follow
   name        = "${local.cluster_name}-sg"
   description = "MSK broker access from EKS pods"
   vpc_id      = var.vpc_id
@@ -56,7 +57,7 @@ resource "aws_security_group" "msk" {
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "broker_logs" {
   name              = "/aws/msk/${local.cluster_name}/broker-logs"
-  retention_in_days = 30
+  retention_in_days = 365 # keep a year of logs (Checkov CKV_AWS_338)
   kms_key_id        = var.logs_kms_key_arn
 
   tags = local.common_tags

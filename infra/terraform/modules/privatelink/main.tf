@@ -40,12 +40,14 @@ locals {
 # Network Load Balancer fronting the disclosure-service
 # ---------------------------------------------------------------------------
 resource "aws_lb" "disclosure" {
+  # Access logs only record TLS connections, and this load balancer listens on plain TCP.
+  #checkov:skip=CKV_AWS_91:NLB access logs cover TLS listeners only; this NLB is TCP
   name               = "${var.prefix}-${var.env}-disclosure-nlb"
   internal           = true
   load_balancer_type = "network"
   subnets            = var.subnet_ids
 
-  enable_deletion_protection       = var.env != "dev"
+  enable_deletion_protection       = true # every env (Checkov CKV_AWS_150)
   enable_cross_zone_load_balancing = true
 
   tags = merge(local.common_tags, { Name = "${var.prefix}-${var.env}-disclosure-nlb" })

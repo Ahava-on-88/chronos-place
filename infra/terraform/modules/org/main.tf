@@ -146,9 +146,9 @@ resource "aws_organizations_policy" "deny_root_access" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "DenyRootAccess"
-        Effect = "Deny"
-        Action = ["*"]
+        Sid      = "DenyRootAccess"
+        Effect   = "Deny"
+        Action   = ["*"]
         Resource = "*"
         Condition = {
           StringLike = {

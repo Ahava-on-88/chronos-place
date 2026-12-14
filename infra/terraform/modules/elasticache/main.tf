@@ -39,6 +39,7 @@ locals {
 # Security group
 # ---------------------------------------------------------------------------
 resource "aws_security_group" "redis" {
+  #checkov:skip=CKV2_AWS_5:Attached to aws_elasticache_serverless_cache.security_group_ids, which Checkov does not follow
   name        = "${local.cache_name}-sg"
   description = "Allow Redis access from EKS application pods"
   vpc_id      = var.vpc_id

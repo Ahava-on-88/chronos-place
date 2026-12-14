@@ -43,8 +43,8 @@ locals {
   cluster_name = "${var.prefix}-${var.env}"
 
   common_tags = merge(var.tags, {
-    "chronos:module"              = "eks"
-    "chronos:env"                 = var.env
+    "chronos:module"                              = "eks"
+    "chronos:env"                                 = var.env
     "kubernetes.io/cluster/${local.cluster_name}" = "owned"
   })
 }
@@ -107,6 +107,8 @@ resource "aws_security_group" "cluster" {
 # set public_access_cidrs, or turn public_api_access off. The module default keeps it off.
 # nosemgrep: terraform.lang.security.eks-public-endpoint-enabled.eks-public-endpoint-enabled
 resource "aws_eks_cluster" "this" {
+  #checkov:skip=CKV_AWS_38:Public endpoint accepted for dev by the owner on 2026-12-14; access still needs AWS credentials
+  #checkov:skip=CKV_AWS_39:Public endpoint accepted for dev by the owner on 2026-12-14; revisit with a VPN
   name     = local.cluster_name
   role_arn = aws_iam_role.cluster.arn
   version  = var.kubernetes_version
@@ -297,7 +299,7 @@ locals {
       version = var.addon_versions.vpc_cni
     }
     aws-ebs-csi-driver = {
-      version            = var.addon_versions.ebs_csi_driver
+      version                  = var.addon_versions.ebs_csi_driver
       service_account_role_arn = aws_iam_role.ebs_csi_driver.arn
     }
     eks-pod-identity-agent = {
@@ -309,10 +311,10 @@ locals {
 resource "aws_eks_addon" "addons" {
   for_each = local.addons
 
-  cluster_name             = aws_eks_cluster.this.name
-  addon_name               = each.key
-  addon_version            = each.value.version
-  service_account_role_arn = try(each.value.service_account_role_arn, null)
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = each.key
+  addon_version               = each.value.version
+  service_account_role_arn    = try(each.value.service_account_role_arn, null)
   resolve_conflicts_on_update = "OVERWRITE"
 
   tags = local.common_tags
@@ -413,8 +415,8 @@ data "aws_iam_policy_document" "karpenter_permissions" {
   }
 
   statement {
-    sid     = "KarpenterInterruptionQueue"
-    effect  = "Allow"
+    sid    = "KarpenterInterruptionQueue"
+    effect = "Allow"
     actions = [
       "sqs:DeleteMessage",
       "sqs:GetQueueAttributes",
@@ -462,7 +464,7 @@ resource "aws_sqs_queue_policy" "karpenter_interruption" {
 # CloudWatch log group for control plane logs
 resource "aws_cloudwatch_log_group" "eks" {
   name              = "/aws/eks/${local.cluster_name}/cluster"
-  retention_in_days = 90
+  retention_in_days = 365 # keep a year of logs (Checkov CKV_AWS_338)
   kms_key_id        = var.kms_key_arn
 
   tags = local.common_tags

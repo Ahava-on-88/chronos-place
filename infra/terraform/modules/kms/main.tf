@@ -190,7 +190,7 @@ resource "aws_kms_key" "keys" {
   })
 
   tags = merge(local.common_tags, {
-    Name              = "${var.prefix}-${var.env}-${each.key}"
+    Name                 = "${var.prefix}-${var.env}-${each.key}"
     "chronos:key-domain" = each.key
   })
 }

@@ -147,6 +147,9 @@ resource "aws_rds_cluster_parameter_group" "this" {
 # Aurora Cluster
 # ---------------------------------------------------------------------------
 resource "aws_rds_cluster" "this" {
+  # Accepted (2026-12-14): no full query logging (CKV2_AWS_27). Logged statements
+  # could carry health data, which CLAUDE.md rule 3 keeps out of logs.
+  #checkov:skip=CKV2_AWS_27:Query logs could carry health data (CLAUDE.md rule 3)
   cluster_identifier = local.cluster_id
   engine             = "aurora-postgresql"
   engine_mode        = "provisioned"
@@ -162,12 +165,15 @@ resource "aws_rds_cluster" "this" {
   storage_encrypted = true
   kms_key_id        = var.kms_key_arn
 
+  # Lets services sign in with short-lived IAM tokens instead of passwords (Checkov CKV_AWS_162).
+  iam_database_authentication_enabled = true
+
   backup_retention_period      = var.backup_retention_days
   preferred_backup_window      = "02:00-03:00"
   preferred_maintenance_window = "sun:04:00-sun:05:00"
   skip_final_snapshot          = var.env == "dev" ? true : false
   final_snapshot_identifier    = var.env == "dev" ? null : "${local.cluster_id}-final"
-  deletion_protection          = var.env != "dev"
+  deletion_protection          = true # every env; turn it off by hand before destroying a dev cluster (Checkov CKV_AWS_139)
   copy_tags_to_snapshot        = true
 
   # Enable CloudWatch Logs export (PostgreSQL general/slowquery/upgrade)
@@ -196,6 +202,8 @@ resource "aws_rds_cluster_instance" "writer" {
   publicly_accessible  = false
   db_subnet_group_name = aws_db_subnet_group.this.name
 
+  auto_minor_version_upgrade = true # security patches in the maintenance window (Checkov CKV_AWS_226)
+
   performance_insights_enabled          = true
   performance_insights_kms_key_id       = var.kms_key_arn
   performance_insights_retention_period = 7
@@ -214,6 +222,8 @@ resource "aws_rds_cluster_instance" "reader" {
   engine_version       = aws_rds_cluster.this.engine_version
   publicly_accessible  = false
   db_subnet_group_name = aws_db_subnet_group.this.name
+
+  auto_minor_version_upgrade = true # security patches in the maintenance window (Checkov CKV_AWS_226)
 
   performance_insights_enabled          = true
   performance_insights_kms_key_id       = var.kms_key_arn

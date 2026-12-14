@@ -59,13 +59,13 @@ resource "aws_s3_bucket" "logs" {
 }
 
 resource "aws_s3_bucket" "erasure_ledger" {
-  bucket        = "${var.prefix}-${var.env}-erasure-ledger-${local.account_id}"
-  force_destroy = false # NEVER force-destroy the ledger
+  bucket              = "${var.prefix}-${var.env}-erasure-ledger-${local.account_id}"
+  force_destroy       = false # NEVER force-destroy the ledger
   object_lock_enabled = true
   tags = merge(local.common_tags, {
-    Name                   = "${var.prefix}-${var.env}-erasure-ledger"
-    "chronos:data-class"   = "restricted"
-    "chronos:object-lock"  = "compliance"
+    Name                  = "${var.prefix}-${var.env}-erasure-ledger"
+    "chronos:data-class"  = "restricted"
+    "chronos:object-lock" = "compliance"
   })
 }
 
@@ -222,6 +222,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "media" {
     noncurrent_version_expiration {
       noncurrent_days = 30
     }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
 }
 
@@ -237,6 +240,37 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
     }
     noncurrent_version_expiration {
       noncurrent_days = 30
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
+# Assets and the erasure ledger keep every object; their rule only clears
+# unfinished uploads (Checkov CKV2_AWS_61). Object Lock still protects the ledger.
+resource "aws_s3_bucket_lifecycle_configuration" "assets" {
+  bucket = aws_s3_bucket.assets.id
+
+  rule {
+    id     = "abort-incomplete-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "erasure_ledger" {
+  bucket = aws_s3_bucket.erasure_ledger.id
+
+  rule {
+    id     = "abort-incomplete-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
     }
   }
 }
@@ -267,6 +301,8 @@ resource "aws_cloudfront_origin_access_control" "assets" {
 # dev exists, to avoid the monthly cost. Add one before real members use the app.
 #trivy:ignore:aws-cloudfront-enable-waf:exp:2027-06-30
 resource "aws_cloudfront_distribution" "media" {
+  #checkov:skip=CKV2_AWS_47:No WAF while only dev exists; accepted by the owner on 2026-12-14
+  #checkov:skip=CKV_AWS_305:Member media has no home page; only signed object paths are served
   enabled             = true
   price_class         = "PriceClass_200" # covers Africa, Europe, NA, APAC
   default_root_object = ""
@@ -327,6 +363,7 @@ resource "aws_cloudfront_distribution" "media" {
 # No web firewall here either; see the note on the media distribution.
 #trivy:ignore:aws-cloudfront-enable-waf:exp:2027-06-30
 resource "aws_cloudfront_distribution" "assets" {
+  #checkov:skip=CKV2_AWS_47:No WAF while only dev exists; accepted by the owner on 2026-12-14
   enabled             = true
   price_class         = "PriceClass_200"
   default_root_object = "index.html"
@@ -468,19 +505,19 @@ data "aws_iam_policy_document" "erasure_ledger_bucket_policy" {
 }
 
 resource "aws_s3_bucket_policy" "media" {
-  bucket = aws_s3_bucket.media.id
-  policy = data.aws_iam_policy_document.media_bucket_policy.json
+  bucket     = aws_s3_bucket.media.id
+  policy     = data.aws_iam_policy_document.media_bucket_policy.json
   depends_on = [aws_s3_bucket_public_access_block.media]
 }
 
 resource "aws_s3_bucket_policy" "assets" {
-  bucket = aws_s3_bucket.assets.id
-  policy = data.aws_iam_policy_document.assets_bucket_policy.json
+  bucket     = aws_s3_bucket.assets.id
+  policy     = data.aws_iam_policy_document.assets_bucket_policy.json
   depends_on = [aws_s3_bucket_public_access_block.assets]
 }
 
 resource "aws_s3_bucket_policy" "erasure_ledger" {
-  bucket = aws_s3_bucket.erasure_ledger.id
-  policy = data.aws_iam_policy_document.erasure_ledger_bucket_policy.json
+  bucket     = aws_s3_bucket.erasure_ledger.id
+  policy     = data.aws_iam_policy_document.erasure_ledger_bucket_policy.json
   depends_on = [aws_s3_bucket_public_access_block.erasure_ledger]
 }
