@@ -1,16 +1,12 @@
 import { sanitize } from '@chronos/logger';
-import type { Attributes, AttributeValue } from '@opentelemetry/api';
+import type { Attributes } from '@opentelemetry/api';
 import type { ExportResult } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { GrpcInstrumentation } from '@opentelemetry/instrumentation-grpc';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
-import { envDetector } from '@opentelemetry/resources';
+import { resourceAttributesEnvDetector, serviceNameEnvDetector } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
-import {
-  BatchSpanProcessor,
-  type ReadableSpan,
-  type SpanExporter,
-} from '@opentelemetry/sdk-trace-base';
+import { BatchSpanProcessor, type ReadableSpan, type SpanExporter } from '@opentelemetry/sdk-trace';
 
 /** Attribute keys dropped outright: they carry query text or raw URLs with query strings. */
 const EXTRA_REDACT = [
@@ -37,7 +33,7 @@ export function scrubAttributes(attributes: Attributes): Attributes {
       typeof value === 'number' ||
       typeof value === 'boolean' ||
       Array.isArray(value)
-        ? (value as AttributeValue)
+        ? (value as Attributes[string])
         : JSON.stringify(value);
   }
   return out;
@@ -112,10 +108,14 @@ export function startTelemetry(options: {
     new OTLPTraceExporter({ url: `${(options.endpoint ?? '').replace(/\/$/, '')}/v1/traces` });
   const sdk = new NodeSDK({
     serviceName: options.serviceName,
-    // Only OTEL_RESOURCE_ATTRIBUTES. The default process detector would export command-line arguments,
-    // which can carry secrets.
-    resourceDetectors: [envDetector],
-    spanProcessors: [new BatchSpanProcessor(new ScrubbingSpanExporter(exporter))],
+    // Only OTEL_RESOURCE_ATTRIBUTES and OTEL_SERVICE_NAME (what envDetector read). The default
+    // process detector would export command-line arguments, which can carry secrets.
+    resourceDetectors: [resourceAttributesEnvDetector, serviceNameEnvDetector],
+    spanProcessors: [new BatchSpanProcessor({ exporter: new ScrubbingSpanExporter(exporter) })],
+    // Traces only. Since sdk-node 0.302, leaving these unset starts OTLP metrics and logs exporters
+    // from the environment: new outbound data that has not been through the privacy review.
+    metricReaders: [],
+    logRecordProcessors: [],
     instrumentations: [
       new HttpInstrumentation({
         ignoreIncomingRequestHook: (request) =>

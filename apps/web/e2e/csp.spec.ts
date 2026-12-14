@@ -20,6 +20,14 @@ async function watchViolations(page: Page) {
     page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations);
 }
 
+/** A page with three inline scripts: no nonce, the app's nonce (filled in), and a wrong nonce. */
+const CSP_PROBE_PAGE = `<!doctype html><html><body>
+        <script>window.unsafeRan = true;</script>
+        <script nonce="__NONCE__">window.trustedRan = true;</script>
+        <script nonce="not-the-nonce">window.wrongNonceRan = true;</script>
+        <img src="https://images.example/tracker.png" alt="">
+      </body></html>`;
+
 test('an inline script without the nonce is blocked; one with it runs', async ({
   page,
   request,
@@ -35,12 +43,9 @@ test('an inline script without the nonce is blocked; one with it runs', async ({
       status: 200,
       contentType: 'text/html',
       headers: { 'content-security-policy': csp },
-      body: `<!doctype html><html><body>
-        <script>window.unsafeRan = true;</script>
-        <script nonce="${nonce ?? ''}">window.trustedRan = true;</script>
-        <script nonce="not-the-nonce">window.wrongNonceRan = true;</script>
-        <img src="https://images.example/tracker.png" alt="">
-      </body></html>`,
+      // The nonce is the one the app just served, put in with a plain replace rather than
+      // interpolated into the markup, so the page is a fixed string apart from that value.
+      body: CSP_PROBE_PAGE.replace('__NONCE__', () => nonce ?? ''),
     }),
   );
   const violations = await watchViolations(page);

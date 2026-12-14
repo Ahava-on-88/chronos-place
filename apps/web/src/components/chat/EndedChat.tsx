@@ -4,7 +4,8 @@
  * A chat whose match has ended (ADR-0031 i): the history on this device, read-only, and Report.
  * Nothing can be sent. Never says who ended the match or why.
  */
-import { gql, useApolloClient } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useApolloClient } from '@apollo/client/react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
@@ -14,7 +15,7 @@ import { useChat } from './ChatProvider';
 import type { PastMatchNode } from './PastMatches';
 import { ReportDialog } from './ReportDialog';
 
-const PAST = gql(OPERATIONS.PastMatches.text);
+const PAST: TypedDocumentNode<{ pastMatches: PastPage }> = gql(OPERATIONS.PastMatches.text);
 const muted = { color: 'var(--color-text-muted)' };
 /** Past matches are looked through a page at a time, up to this many pages. */
 const MAX_PAGES = 20;
@@ -45,11 +46,12 @@ function usePastName(matchId: string): string | null | undefined {
       for (let page = 0; page < MAX_PAGES; page += 1) {
         let past: PastPage;
         try {
-          const { data } = await client.query<{ pastMatches: PastPage }>({
+          const { data } = await client.query({
             query: PAST,
             variables: { first: 100, after },
             fetchPolicy: 'network-only',
           });
+          if (!data) throw new Error('no data');
           past = data.pastMatches;
         } catch {
           break;

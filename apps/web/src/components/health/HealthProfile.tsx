@@ -5,7 +5,8 @@
  * filters, and who has seen it. Every health operation runs with fetchPolicy `no-cache`, so nothing
  * health-related enters Apollo's cache, and nothing is written to any browser storage.
  */
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
 import type {
   ConditionStatus,
   ConditionTaxonomyEntry,
@@ -17,7 +18,7 @@ import type {
 import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
-import { messageOf } from '@/lib/graphql-errors';
+import { codeOf, messageOf } from '@/lib/graphql-errors';
 import {
   canSave,
   COPY,
@@ -53,8 +54,11 @@ const fieldStyle = {
 };
 
 export function HealthProfile() {
-  const page = useQuery<PageData>(PAGE, NO_CACHE);
-  const viewers = useQuery<{ healthViewers: HealthViewer[] }>(VIEWERS, NO_CACHE);
+  const page = useQuery(PAGE as TypedDocumentNode<PageData>, NO_CACHE);
+  const viewers = useQuery(
+    VIEWERS as TypedDocumentNode<{ healthViewers: HealthViewer[] }>,
+    NO_CACHE,
+  );
   // Kept here, not in the editor: the editor starts afresh from each saved version.
   const [editorMessage, setEditorMessage] = useState<EditorMessage>({});
 
@@ -135,9 +139,7 @@ function ProfileEditor(props: {
       props.setMessage({ status: COPY.saved });
       await props.reload();
     } catch (err) {
-      const code = (err as { graphQLErrors?: { extensions?: { code?: string } }[] })
-        .graphQLErrors?.[0]?.extensions?.code;
-      if (code === 'CONFLICT') {
+      if (codeOf(err) === 'CONFLICT') {
         props.setMessage({ error: COPY.conflict });
         await props.reload();
       } else {

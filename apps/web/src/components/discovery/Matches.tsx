@@ -1,7 +1,8 @@
 'use client';
 
 /** The member's matches (TASKS M3.5): photo, name, when, and Unmatch or Block, each confirmed. */
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { CHAT_COPY } from '@/components/chat/chat-copy';
@@ -27,9 +28,12 @@ type Pending = { kind: 'unmatch' | 'block'; match: MatchNode } | null;
 const muted = { color: 'var(--color-text-muted)' };
 
 export function Matches() {
-  const { data, loading, error, refetch } = useQuery<{
-    matches: { edges: { node: MatchNode }[] };
-  }>(MATCHES, { fetchPolicy: 'network-only', variables: { first: 50 } });
+  const { data, loading, error, refetch } = useQuery(
+    MATCHES as TypedDocumentNode<{
+      matches: { edges: { node: MatchNode }[] };
+    }>,
+    { fetchPolicy: 'network-only', variables: { first: 50 } },
+  );
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState<string | undefined>();
   const [unmatch, unmatching] = useMutation(UNMATCH);

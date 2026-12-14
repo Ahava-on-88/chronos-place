@@ -5,7 +5,8 @@
  * nothing is cached, and the dialog closes when the share's lease runs out. Null means "not
  * permitted, for any reason", shown as one plain sentence.
  */
-import { gql, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useQuery } from '@apollo/client/react';
 import type { ConditionStatus, GrantScope } from '@chronos/contracts/graphql/types';
 import { useEffect, useId, useRef } from 'react';
 import { STATUS_LABELS } from '@/components/health/health-copy';
@@ -13,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { CHAT_COPY } from './chat-copy';
 
-const HEALTH_CARD = gql(OPERATIONS.HealthCard.text);
+const HEALTH_CARD: TypedDocumentNode<Card> = gql(OPERATIONS.HealthCard.text);
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 interface Card {
@@ -36,7 +37,7 @@ export function HealthCardDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  const { data, loading, error } = useQuery<Card>(HEALTH_CARD, {
+  const { data, loading, error } = useQuery(HEALTH_CARD, {
     variables: { accountId },
     fetchPolicy: 'no-cache',
   });

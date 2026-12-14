@@ -20,7 +20,7 @@ cleanup() {
   rm -rf "services/${NAME}" .build-ca.crt
   cp "$LOCK_BACKUP" pnpm-lock.yaml
   rm -f "$LOCK_BACKUP"
-  pnpm install --prefer-offline >/dev/null 2>&1 || true
+  pnpm install --prefer-offline --no-frozen-lockfile >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 cp pnpm-lock.yaml "$LOCK_BACKUP"
@@ -28,7 +28,8 @@ cp pnpm-lock.yaml "$LOCK_BACKUP"
 echo "Service template check"
 pnpm --filter @chronos/service-kit build >/dev/null
 pnpm new:service "$NAME" >/dev/null && pass "generated services/${NAME}"
-pnpm install --prefer-offline >/dev/null 2>&1 && pass "workspace installed"
+# CI makes pnpm install frozen by default, and the new service is not in the lockfile yet.
+if pnpm install --prefer-offline --no-frozen-lockfile >/dev/null 2>&1; then pass "workspace installed"; else fail "workspace install"; fi
 
 for step in build typecheck lint test; do
   if pnpm --filter "@chronos/${NAME}" "$step" >/dev/null 2>&1; then pass "pnpm ${step}"; else fail "pnpm ${step}"; fi

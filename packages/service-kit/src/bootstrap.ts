@@ -177,6 +177,7 @@ export async function bootstrapService<Extra extends z.ZodRawShape = z.ZodRawSha
   })
   class RootModule {}
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest declares its options as classes but documents plain objects; nothing checks them with instanceof
   const app = await NestFactory.create<NestFastifyApplication>(RootModule, new FastifyAdapter(), {
     logger: new NestLoggerBridge(logger),
   });

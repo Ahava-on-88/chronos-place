@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@apollo/client": "^4.3.9",
-    "@apollo/experimental-nextjs-app-support": "^0.14.5",
+    "@apollo/client-integration-nextjs": "^0.14.5",
     "@chronos/config": "workspace:*",
     "@chronos/contracts": "workspace:*",
     "@chronos/logger": "workspace:*",
@@ -30,6 +30,7 @@
     "next-intl": "^4.16.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "rxjs": "^7.8.2",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },

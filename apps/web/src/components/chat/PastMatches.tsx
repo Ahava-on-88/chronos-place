@@ -5,13 +5,16 @@
  * who unmatched or blocked them. First names only: no photo, and never who ended it or why. Report
  * opens the old chat, read-only, where the history on this device can be chosen as evidence.
  */
-import { gql, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useQuery } from '@apollo/client/react';
 import Link from 'next/link';
 import { useId } from 'react';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { CHAT_COPY } from './chat-copy';
 
-const PAST = gql(OPERATIONS.PastMatches.text);
+const PAST: TypedDocumentNode<{ pastMatches: { edges: { node: PastMatchNode }[] } }> = gql(
+  OPERATIONS.PastMatches.text,
+);
 const muted = { color: 'var(--color-text-muted)' };
 
 export interface PastMatchNode {
@@ -21,7 +24,7 @@ export interface PastMatchNode {
 
 export function PastMatches() {
   const heading = useId();
-  const { data } = useQuery<{ pastMatches: { edges: { node: PastMatchNode }[] } }>(PAST, {
+  const { data } = useQuery(PAST, {
     fetchPolicy: 'network-only',
     variables: { first: 50 },
   });

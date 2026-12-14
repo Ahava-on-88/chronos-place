@@ -174,7 +174,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269ef065 # v3.1.2
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: '1.9.8'
 
@@ -199,7 +199,7 @@ jobs:
           cd -
 
       - name: Checkov IaC scan
-        uses: bridgecrewio/checkov-action@18b75ad18cf92c20f2b5b7695e5d53c72e9dc03f # v12.2922.0
+        uses: bridgecrewio/checkov-action@5bb4ea02e581cb34d1406fb03630a48b1c211135 # v12.2922.0
         with:
           directory: infra/terraform
           config_file: infra/terraform/.checkov.yaml
@@ -209,7 +209,7 @@ jobs:
 
       - name: Upload Checkov SARIF
         if: always()
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v3.28.9
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: checkov-results.sarif
           category: checkov

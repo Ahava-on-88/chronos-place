@@ -5,7 +5,8 @@
  * the note are sealed on this device to the moderation key before anything is sent: our servers
  * never see them. "Also block" is ticked by default (approved).
  */
-import { gql, useApolloClient } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useApolloClient } from '@apollo/client/react';
 import { REPORT_LIMITS } from '@chronos/contracts/chat';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -15,7 +16,9 @@ import { buildEvidence, MAX_NOTE_LENGTH, sealEvidence } from '@/lib/chat/report'
 import { messageOf } from '@/lib/graphql-errors';
 import { CHAT_COPY } from './chat-copy';
 
-const MODERATION_KEY = gql(OPERATIONS.ModerationKey.text);
+const MODERATION_KEY: TypedDocumentNode<{
+  moderationKey: { keyId: string; publicKey: string };
+}> = gql(OPERATIONS.ModerationKey.text);
 const REPORT = gql(OPERATIONS.Report.text);
 type Category = keyof typeof CHAT_COPY.categories;
 
@@ -64,12 +67,11 @@ export function ReportDialog(props: {
       );
       let sealed: { keyId: string; ciphertext: string } | null = null;
       if (evidence) {
-        const { data } = await client.query<{
-          moderationKey: { keyId: string; publicKey: string };
-        }>({
+        const { data } = await client.query({
           query: MODERATION_KEY,
           fetchPolicy: 'network-only',
         });
+        if (!data) throw new Error('no data');
         sealed = sealEvidence(props.engine.crypto, data.moderationKey, evidence, id);
       }
       await client.mutate({

@@ -17,7 +17,8 @@ beforeAll(async () => {
   db = await startTestDatabase();
   await runMigrations(db.url);
   ({ client, stop, bus } = await startService(db.url));
-});
+  // Starting Postgres in a container can take longer than Vitest's 10 s hook default in CI.
+}, 120_000);
 
 afterAll(async () => {
   await stop();

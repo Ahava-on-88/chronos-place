@@ -4,7 +4,8 @@
  * Sign-in form: phone number, then one-time code (TASKS M1.3, ADR-0018).
  * Sessions live in httpOnly cookies set by the gateway; this form never sees a token.
  */
-import { gql, useMutation } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation } from '@apollo/client/react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -30,8 +31,12 @@ export function SignInForm() {
   const [code, setCode] = useState('');
   const [challengeId, setChallengeId] = useState('');
   const [error, setError] = useState<string | undefined>();
-  const [requestOtp, { loading: sending }] = useMutation<RequestOtpData>(REQUEST_OTP);
-  const [verifyOtp, { loading: verifying }] = useMutation<VerifyOtpData>(VERIFY_OTP);
+  const [requestOtp, { loading: sending }] = useMutation(
+    REQUEST_OTP as TypedDocumentNode<RequestOtpData>,
+  );
+  const [verifyOtp, { loading: verifying }] = useMutation(
+    VERIFY_OTP as TypedDocumentNode<VerifyOtpData>,
+  );
 
   async function handlePhoneSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();

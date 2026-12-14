@@ -6,7 +6,8 @@
  * nudges, every 30 seconds, and when the tab comes back). The tab title shows only how many chats
  * have new messages, never who or what.
  */
-import { gql, useApolloClient, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useApolloClient, useQuery } from '@apollo/client/react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { OPERATIONS } from '@/graphql/operations.generated';
 import { ChatEngine, browserLock } from '@/lib/chat/engine';
@@ -15,10 +16,13 @@ import { socketSignal } from '@/lib/chat/socket-signal';
 import { IndexedDbStore } from '@/lib/chat/store';
 import { startSyncLoop } from '@/lib/chat/sync-loop';
 import { ChatVault } from '@/lib/chat/vault';
+import { codeOf } from '@/lib/graphql-errors';
 import { loadChatCrypto } from '@/lib/chat/wasm-crypto';
 import { CHAT_COPY } from './chat-copy';
 
-const ACCOUNT = gql(OPERATIONS.Account.text);
+const ACCOUNT: TypedDocumentNode<{ account: { id: string; status: string } }> = gql(
+  OPERATIONS.Account.text,
+);
 
 export type ChatState = 'loading' | 'ready' | 'verify' | 'unavailable';
 
@@ -42,13 +46,9 @@ const ChatContext = createContext<ChatContextValue>({
 
 export const useChat = () => useContext(ChatContext);
 
-const codeOf = (error: unknown) =>
-  (error as { graphQLErrors?: { extensions?: { code?: unknown } }[] }).graphQLErrors?.[0]
-    ?.extensions?.code;
-
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const client = useApolloClient();
-  const { data } = useQuery<{ account: { id: string; status: string } }>(ACCOUNT);
+  const { data } = useQuery(ACCOUNT);
   const accountId = data?.account.id;
   const [state, setState] = useState<ChatState>('loading');
   const [engine, setEngine] = useState<ChatEngine | undefined>();

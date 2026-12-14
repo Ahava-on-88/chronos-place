@@ -1,10 +1,10 @@
 import { createServer, type Server } from 'node:http';
 import { SpanStatusCode } from '@opentelemetry/api';
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bootstrapService, scrubAttributes, ScrubbingSpanExporter } from '../src/index.js';
 import {
@@ -48,7 +48,9 @@ describe('ScrubbingSpanExporter', () => {
   it('scrubs attributes, events and status messages before export, and keeps span identity', () => {
     const inner = new InMemorySpanExporter();
     const source = new InMemorySpanExporter();
-    const provider = new BasicTracerProvider({ spanProcessors: [new SimpleSpanProcessor(source)] });
+    const provider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: source })],
+    });
     const span = provider.getTracer('test').startSpan('GET /feed');
     span.setAttributes({ healthStatus: MARKER, 'db.statement': MARKER, 'rpc.method': 'Echo' });
     span.addEvent('exception', {

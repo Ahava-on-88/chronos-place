@@ -1,6 +1,11 @@
 variable "prefix" { type = string }
 variable "env" { type = string }
 variable "vpc_id" { type = string }
+
+variable "vpc_cidr" {
+  description = "CIDR of the VPC. The control-plane security group sends traffic only inside it."
+  type        = string
+}
 variable "private_subnet_ids" { type = list(string) }
 variable "public_subnet_ids" { type = list(string) }
 

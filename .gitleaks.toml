@@ -24,3 +24,9 @@ description = "Backlog prose in the original upload (TASKS.md at the repository 
 condition = "AND"
 paths = ['''^TASKS\.md$''']
 commits = ['e1322d977793078c194199e63e6e71696c1fa608']
+
+[[allowlists]]
+description = "Synthetic rate-limit hash key for the gateway tests: base64 of 'synthetic-rate-limit-key-for-tests-32b' (CLAUDE.md rule 6)"
+condition = "AND"
+paths = ['''services/gateway/test/support/gateway\.ts$''']
+regexes = ['''c3ludGhldGljLXJhdGUtbGltaXQta2V5LWZvci10ZXN0cy0zMmI=''']

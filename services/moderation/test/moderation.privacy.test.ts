@@ -25,7 +25,11 @@ describe('moderation privacy', () => {
       logger: createLogger({
         service: 'moderation',
         level: 'trace',
-        destination: { write: (line: string) => { privacy.logs.destination.write(line); } },
+        destination: {
+          write: (line: string) => {
+            privacy.logs.destination.write(line);
+          },
+        },
       }),
     });
   });

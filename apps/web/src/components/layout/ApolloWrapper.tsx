@@ -13,15 +13,20 @@ import {
   ApolloClient,
   ApolloNextAppProvider,
   InMemoryCache,
-} from '@apollo/experimental-nextjs-app-support';
+} from '@apollo/client-integration-nextjs';
 import { persistedOperationLink, sessionRefreshLink } from '@/lib/apollo-links';
 import { refreshSession as refresh } from '@/lib/session';
 import { GRAPHQL_PATH } from '@/lib/session-refresh';
 
-function makeClient(): ApolloClient<unknown> {
+function makeClient() {
   return new ApolloClient({
-    // Results follow the approved operations' text exactly, which carries no __typename.
-    cache: new InMemoryCache({ addTypename: false }),
+    // The approved operations' text carries __typename on every object (scripts/operations-gen),
+    // so the gateway's results match what the cache expects.
+    cache: new InMemoryCache(),
+    // Apollo Client 4 turned this on by default, so a refetch sets `loading` again. Screens that
+    // show "Loading…" while loading would then unmount their forms on every save and lose the
+    // "Saved." status and any error. Keep Apollo 3's behaviour: `loading` covers the first load.
+    defaultOptions: { watchQuery: { notifyOnNetworkStatusChange: false } },
     link: ApolloLink.from([
       sessionRefreshLink(refresh, () => {
         window.location.assign('/sign-in');

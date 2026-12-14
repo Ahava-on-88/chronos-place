@@ -4,7 +4,8 @@
  * One chat with a match (M4.3). Messages are decrypted on this device only; the list is a live
  * region so screen readers hear new messages, and every control has a visible label.
  */
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OPERATIONS } from '@/graphql/operations.generated';
@@ -21,7 +22,9 @@ import { MediaComposer } from './MediaComposer';
 import { ReportDialog } from './ReportDialog';
 import { useChat } from './ChatProvider';
 
-const MATCHES = gql(OPERATIONS.Matches.text);
+const MATCHES: TypedDocumentNode<{
+  matches: { edges: { node: { id: string; profile: { id: string; displayName: string } } }[] };
+}> = gql(OPERATIONS.Matches.text);
 const SHARE = gql(OPERATIONS.ShareHealthCard.text);
 const REVOKE = gql(OPERATIONS.RevokeHealthShare.text);
 const muted = { color: 'var(--color-text-muted)' };
@@ -35,9 +38,10 @@ const time = (iso: string) =>
 
 export function ChatThread({ matchId }: { matchId: string }) {
   const { state, engine, version, setViewing } = useChat();
-  const { data, loading } = useQuery<{
-    matches: { edges: { node: { id: string; profile: { id: string; displayName: string } } }[] };
-  }>(MATCHES, { fetchPolicy: 'network-only', variables: { first: 50 } });
+  const { data, loading } = useQuery(MATCHES, {
+    fetchPolicy: 'network-only',
+    variables: { first: 50 },
+  });
   const match = data?.matches.edges.find((e) => e.node.id === matchId)?.node;
   const name = match?.profile.displayName ?? '';
   const [items, setItems] = useState<ChatItem[]>([]);

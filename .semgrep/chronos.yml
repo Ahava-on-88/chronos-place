@@ -13,6 +13,13 @@ rules:
         - /services/
         - /restricted/
         - /apps/
+      # Same exceptions as the ESLint rule (packages/eslint-config): the web apps' build and test
+      # tooling runs outside the app, and build-constants.ts holds the values Next.js inlines at
+      # build time, which the edge middleware reads because it cannot run @chronos/config.
+      exclude:
+        - /apps/*/next.config.ts
+        - /apps/*/playwright.config.ts
+        - /apps/web/src/lib/build-constants.ts
 
   - id: chronos-no-third-party-analytics-hosts
     languages: [generic]

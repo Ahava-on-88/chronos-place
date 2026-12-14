@@ -104,8 +104,8 @@ const config: NextConfig = {
   },
 
   // Lint and typecheck run as their own CI steps (pnpm lint, pnpm typecheck) with the repository
-  // config, including the restricted-zone boundary rule; the build does not repeat them.
-  eslint: { ignoreDuringBuilds: true },
+  // config, including the restricted-zone boundary rule; the build does not repeat them. (Next 16
+  // no longer lints during builds, so it has no `eslint` option.)
   typescript: { ignoreBuildErrors: true },
 
   // Suppress powered-by header.

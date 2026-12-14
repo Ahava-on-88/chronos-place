@@ -39,7 +39,7 @@ resource "aws_ecr_repository" "repos" {
   for_each = toset(local.all_repos)
 
   name                 = "${var.prefix}/${each.key}"
-  image_tag_mutability = var.env == "dev" ? "MUTABLE" : "IMMUTABLE"
+  image_tag_mutability = "IMMUTABLE" # a pushed tag can never be overwritten, in every env (Trivy AWS-0031)
   force_delete         = var.env == "dev"
 
   encryption_configuration {
