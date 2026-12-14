@@ -39,7 +39,17 @@ export async function startTestS3(): Promise<TestS3> {
   let endpoint = env.TEST_S3_ENDPOINT;
   if (!endpoint) {
     container = await new GenericContainer('chrislusf/seaweedfs:4.01')
-      .withCommand(['server', '-s3', '-s3.port=8333', '-ip.bind=0.0.0.0'])
+      // Each bucket is its own collection and claims several volumes on first write; the default
+      // eight volume slots can run out with two buckets, and writes then fail with a 500. Small
+      // volumes and plenty of slots avoid that (nothing is preallocated, so disk use stays small).
+      .withCommand([
+        'server',
+        '-s3',
+        '-s3.port=8333',
+        '-ip.bind=0.0.0.0',
+        '-volume.max=64',
+        '-master.volumeSizeLimitMB=64',
+      ])
       .withEnvironment({ AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey })
       .withExposedPorts(8333)
       .withWaitStrategy(Wait.forListeningPorts())
