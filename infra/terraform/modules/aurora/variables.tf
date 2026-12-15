@@ -71,6 +71,12 @@ variable "backup_retention_days" {
   }
 }
 
+variable "aws_backup_schedule" {
+  description = "AWS Backup cron schedule in UTC. The default runs at 03:00, after the 02:00-03:00 automated backup window."
+  type        = string
+  default     = "cron(0 3 * * ? *)"
+}
+
 variable "serverless_min_acu" {
   description = "Minimum Aurora Capacity Units for serverless v2."
   type        = number

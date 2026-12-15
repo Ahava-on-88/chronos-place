@@ -12,7 +12,7 @@ Owner: the on-call engineer for the restricted account. Two people take part: on
 
 ## Steps
 
-1. **Restore** the vault cluster from the chosen backup into the restricted account, with the usual infrastructure tooling.
+1. **Restore** the vault cluster from the chosen backup into the restricted account, with the usual infrastructure tooling. The sources are the cluster's automated backups (point in time) and the daily AWS Backup recovery points in the `<prefix>-<env>-vault-backup` vault; both keep at most 30 days. Every source needs the ledger replay below.
 2. **Migrate** the restored database to the current schema: `pnpm db:migrate:vault` with `VAULT_DATABASE_URL` pointing at it. Migrations are forward-only.
 3. **Replay the ledger**, running as the `disclosure_service` role with the same `VAULT_LEDGER_BUCKET` and `AWS_REGION` as the service (plus `S3_ENDPOINT` locally):
 
