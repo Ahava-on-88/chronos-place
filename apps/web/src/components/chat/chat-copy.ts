@@ -86,3 +86,25 @@ export const CHAT_COPY = {
   matchEnded: 'This match has ended.',
   endedReport: (name: string) => `This match has ended. You can still report ${name}.`,
 } as const;
+
+/**
+ * In-chat safety checks (M5.4). PROPOSED 2026-12-15, waiting for product approval: wording may
+ * change before launch. Gentle, never accusing the match, and never naming any condition.
+ */
+export const SAFETY_COPY = {
+  warnings: {
+    money:
+      "This message mentions money. Never send money, airtime or vouchers to someone you haven't met in person.",
+    offPlatform:
+      'This message asks to move off Chronos Place. Staying here keeps your chats encrypted and lets us help if something goes wrong.',
+    crypto:
+      'This message mentions crypto or investments. Offers of easy returns are a common scam.',
+  },
+  reportThis: 'Report',
+  unkindTitle: 'This might come across as hurtful.',
+  unkindConfirm: 'Send anyway?',
+  sendAnyway: 'Send anyway',
+  distressTitle: "You don't have to go through this alone.",
+  distressBody: 'Free, confidential support is there any time. Nobody else is told you saw this.',
+  dismiss: 'Close',
+} as const;

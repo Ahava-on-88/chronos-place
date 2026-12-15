@@ -14,7 +14,8 @@ import type { ChatItem, PhotoFile, VoiceFile } from '@/lib/chat/engine';
 import { MAX_TEXT_LENGTH } from '@/lib/chat/message';
 import { ConfirmDialog } from '@/components/discovery/ConfirmDialog';
 import { messageOf } from '@/lib/graphql-errors';
-import { CHAT_COPY } from './chat-copy';
+import { SAFETY } from '@/lib/chat/safety-checks';
+import { CHAT_COPY, SAFETY_COPY } from './chat-copy';
 import { EndedChat } from './EndedChat';
 import { HealthCardDialog } from './HealthCardDialog';
 import { ChatFile } from './ChatFile';
@@ -46,6 +47,9 @@ export function ChatThread({ matchId }: { matchId: string }) {
   const name = match?.profile.displayName ?? '';
   const [items, setItems] = useState<ChatItem[]>([]);
   const [draft, setDraft] = useState('');
+  /** A draft held back for "Send anyway", and whether to show support lines (M5.4, on device). */
+  const [held, setHeld] = useState<string | undefined>();
+  const [support, setSupport] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const [gone, setGone] = useState(false);
   const [dialog, setDialog] = useState<'share' | 'stop' | 'view' | 'report' | undefined>();
@@ -95,7 +99,7 @@ export function ChatThread({ matchId }: { matchId: string }) {
     else setProblem(CHAT_COPY.unavailable);
   };
 
-  const send = async () => {
+  const send = async (confirmed = false) => {
     if (!engine) return;
     const text = draft.trim();
     if (text.length === 0) return;
@@ -103,6 +107,13 @@ export function ChatThread({ matchId }: { matchId: string }) {
       setProblem(CHAT_COPY.tooLong);
       return;
     }
+    const check = SAFETY.outgoing(text);
+    if (check.distress) setSupport(true);
+    if (check.unkind && !confirmed) {
+      setHeld(text);
+      return;
+    }
+    setHeld(undefined);
     setProblem(undefined);
     setDraft('');
     try {
@@ -275,6 +286,27 @@ export function ChatThread({ matchId }: { matchId: string }) {
                   }}
                 >
                   <p className="whitespace-pre-wrap break-words">{item.body}</p>
+                  {item.from === 'them'
+                    ? SAFETY.incoming(item.body).map((kind) => (
+                        <p
+                          key={kind}
+                          role="note"
+                          className="mt-2 rounded-xl border p-2 text-sm"
+                          style={{ borderColor: 'var(--color-border)' }}
+                        >
+                          {SAFETY_COPY.warnings[kind]}{' '}
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setDialog('report');
+                            }}
+                          >
+                            {SAFETY_COPY.reportThis}
+                          </Button>
+                        </p>
+                      ))
+                    : null}
                   <p className="mt-1 text-xs">
                     <time dateTime={item.sentAt}>{time(item.sentAt)}</time>
                     {item.status === 'sending' ? ` · ${CHAT_COPY.sending}` : null}
@@ -303,6 +335,47 @@ export function ChatThread({ matchId }: { matchId: string }) {
         </ol>
       </div>
       {problem ? <p role="alert">{problem}</p> : null}
+      {support ? (
+        <section
+          aria-label={SAFETY_COPY.distressTitle}
+          className="rounded-xl border p-3 text-sm"
+          style={{ borderColor: 'var(--color-border)' }}
+        >
+          <p className="font-medium">{SAFETY_COPY.distressTitle}</p>
+          <p>{SAFETY_COPY.distressBody}</p>
+          <ul className="mt-2 space-y-1">
+            {SAFETY.supportLines.map((line) => (
+              <li key={line.phone}>
+                {line.name}:{' '}
+                <a className="underline" href={`tel:${line.phone.replace(/\s/g, '')}`}>
+                  {line.phone}
+                </a>{' '}
+                ({line.hours})
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            onClick={() => {
+              setSupport(false);
+            }}
+          >
+            {SAFETY_COPY.dismiss}
+          </Button>
+        </section>
+      ) : null}
+      <ConfirmDialog
+        open={held !== undefined}
+        message={`${SAFETY_COPY.unkindTitle} ${SAFETY_COPY.unkindConfirm}`}
+        confirmLabel={SAFETY_COPY.sendAnyway}
+        confirmVariant="primary"
+        onConfirm={() => void send(true)}
+        onCancel={() => {
+          setHeld(undefined);
+        }}
+      />
       {state === 'ready' && !sharingNow ? (
         <Button
           variant="secondary"
