@@ -15,6 +15,8 @@ import { DiscoveryClient } from './discovery/discovery-client.js';
 import { MatchingClient } from './matching/matching-client.js';
 import { MessagingClient } from './messaging/messaging-client.js';
 import { ModerationClient } from './moderation/moderation-client.js';
+import { PaymentsClient } from './payments/payments-client.js';
+import { Plans } from './plans/plans.js';
 import type { NudgeHub } from './chat/nudge-hub.js';
 import { RedisNudgeHub } from './chat/nudge-hub.js';
 import { ProfileClient } from './profile/profile-client.js';
@@ -35,6 +37,9 @@ export interface GatewayRuntime {
   discovery: DiscoveryClient;
   messaging: MessagingClient;
   moderation: ModerationClient;
+  payments: PaymentsClient;
+  /** A member's plan and its limits (M6.3). Safety features never read it. */
+  plans: Plans;
   /** The key apps seal report evidence to; undefined only in development without one. */
   moderationKey: { keyId: string; publicKey: string } | undefined;
   /** Chat nudges for members with a socket open on this replica (ADR-0029 g). */
@@ -72,6 +77,7 @@ export function createGatewayRuntime(
     discovery?: DiscoveryClient;
     messaging?: MessagingClient;
     moderation?: ModerationClient;
+    payments?: PaymentsClient;
     nudges?: NudgeHub;
     refreshLock?: RefreshLock;
     rateLimitStore?: RateLimitStore;
@@ -123,6 +129,12 @@ export function createGatewayRuntime(
       address: config.MODERATION_GRPC_ADDRESS,
       credentials: grpcClientCredentials(config, 'moderation'),
     });
+  const payments =
+    overrides.payments ??
+    new PaymentsClient({
+      address: config.PAYMENTS_GRPC_ADDRESS,
+      credentials: grpcClientCredentials(config, 'payments'),
+    });
   const keys = new SigningKeyCache({
     fetch: async () =>
       (await identity.call<{ keys: { kid: string; jwkJson: string }[] }>('getSigningKeys', {}))
@@ -155,10 +167,12 @@ export function createGatewayRuntime(
     ? new Redis(config.REDIS_URL.reveal(), { maxRetriesPerRequest: 2 })
     : undefined;
   const refreshLock = overrides.refreshLock ?? new RedisRefreshLock(redis as Redis);
+  const rateLimitStore = overrides.rateLimitStore ?? new RedisRateLimitStore(redis as Redis);
   const rateLimiter = new RateLimiter(
-    overrides.rateLimitStore ?? new RedisRateLimitStore(redis as Redis),
+    rateLimitStore,
     Buffer.from(config.RATE_LIMIT_HASH_KEY.reveal(), 'base64'),
   );
+  const plans = new Plans({ payments, store: rateLimitStore, logger });
 
   const states = new Map<string, { info: AccountInfo; at: number }>();
   const accountInfo = async (accountId: string): Promise<AccountInfo> => {
@@ -186,6 +200,8 @@ export function createGatewayRuntime(
     discovery: discoveryClient,
     messaging,
     moderation,
+    payments,
+    plans,
     moderationKey,
     nudges,
     chatSocketOrigins: config.CHAT_SOCKET_ORIGINS,
@@ -204,6 +220,7 @@ export function createGatewayRuntime(
       discoveryClient.close();
       messaging.close();
       moderation.close();
+      payments.close();
       await nudges.close();
       redis?.disconnect();
     },

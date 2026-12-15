@@ -4,6 +4,7 @@ import type { GatewayContext } from '../auth/context.js';
 import { fromGrpc } from '../identity/errors.js';
 import { toDate, type WireTimestamp } from '../identity/identity-client.js';
 import type { MatchingClient } from '../matching/matching-client.js';
+import type { Plans } from '../plans/plans.js';
 import type { ProfileClient } from '../profile/profile-client.js';
 import type { ResolverMap } from './not-available.js';
 import { profileLookup } from './public-profile.js';
@@ -42,6 +43,7 @@ interface WireMatch {
 export interface MatchingResolverDeps {
   matching: MatchingClient;
   profile: ProfileClient;
+  plans: Pick<Plans, 'countLike'>;
 }
 
 /**
@@ -179,6 +181,8 @@ export function matchingResolvers(deps: MatchingResolverDeps): ResolverMap {
         // Only someone the member can see: a blocked, paused or unknown member answers as no match.
         const profile = (await profilesFor(fromAccountId, [toAccountId])).get(toAccountId);
         if (!profile) return none;
+        // Free members have a daily limit (M6.3). Blocks, passes and unmatching never do.
+        await deps.plans.countLike(fromAccountId);
         const result = await call<{ matched: boolean; matchId: string }>('like', {
           fromAccountId,
           toAccountId,

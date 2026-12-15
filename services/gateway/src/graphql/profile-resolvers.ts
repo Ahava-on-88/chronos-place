@@ -6,6 +6,7 @@ import type { AccountInfo } from '../auth/guard.js';
 import { fromGrpc } from '../identity/errors.js';
 import { toDate, type WireTimestamp } from '../identity/identity-client.js';
 import type { RateLimiter } from '../limits/rate-limit.js';
+import type { Plans } from '../plans/plans.js';
 import type { ProfileClient } from '../profile/profile-client.js';
 import type { ResolverMap } from './not-available.js';
 
@@ -151,6 +152,7 @@ export interface ProfileResolverDeps {
   profile: ProfileClient;
   accountInfo: (accountId: string) => Promise<AccountInfo>;
   rateLimiter: Pick<RateLimiter, 'checkPhotoUpload'>;
+  plans: Pick<Plans, 'tierOf'>;
 }
 
 /**
@@ -199,10 +201,11 @@ export function profileResolvers(deps: ProfileResolverDeps): ResolverMap {
 
   /** The client's `Me`. Prompts and interests no longer in the catalogue are not shown. */
   const me = async (accountId: string, own: WireOwn) => {
-    const [{ prompts, interests }, info, photos] = await Promise.all([
+    const [{ prompts, interests }, info, photos, tier] = await Promise.all([
       catalogue(),
       deps.accountInfo(accountId),
       call<WirePhotoList>('listOwnPhotos', { accountId }),
+      deps.plans.tierOf(accountId),
     ]);
     const questions = new Map(prompts.map((p) => [p.id, p.question]));
     const labels = new Map(interests.map((i) => [i.id, i.label]));
@@ -239,8 +242,8 @@ export function profileResolvers(deps: ProfileResolverDeps): ResolverMap {
         }),
         genders: own.preferences.genders ?? [],
       },
-      // Tiers arrive with payments (M6).
-      tier: 'FREE',
+      // From payments (M6.3); Free when payments cannot answer.
+      tier: tier.toUpperCase(),
     };
   };
 
