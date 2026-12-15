@@ -24,8 +24,8 @@ output "security_group_id" {
 }
 
 output "master_credentials_secret_arn" {
-  description = "Secrets Manager secret ARN for the master credentials."
-  value       = aws_secretsmanager_secret.master_credentials.arn
+  description = "Secrets Manager secret ARN for the master credentials (managed and rotated by RDS; holds username and password)."
+  value       = aws_rds_cluster.this.master_user_secret[0].secret_arn
 }
 
 output "database_name" {
