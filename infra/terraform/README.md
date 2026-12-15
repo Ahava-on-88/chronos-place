@@ -6,7 +6,7 @@ Terraform ≥ 1.9. AWS provider ~> 5.0. Region: **af-south-1** (Cape Town).
 
 ```
 infra/terraform/
-  bootstrap/          One-time S3 state bucket + DynamoDB lock table setup
+  bootstrap/          One-time S3 state bucket, lock table, GitHub Actions sign-in and CI role
   modules/
     org/              AWS Organizations SCPs (data residency, audit controls, root access)
     vpc/              VPC, 3 AZs, public/private subnets, NAT gateways, Flow Logs
@@ -24,6 +24,8 @@ infra/terraform/
 ```
 
 ## First-time setup (once per AWS organisation)
+
+Starting from a new AWS account? Follow [docs/runbooks/aws-setup.md](../../docs/runbooks/aws-setup.md), which covers the account, sign-in, costs and the first apply.
 
 1. Authenticate to the **shared-services** account.
 2. Bootstrap Terraform state storage:
