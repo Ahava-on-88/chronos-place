@@ -100,7 +100,7 @@ export const SAFETY_COPY = {
     crypto:
       'This message mentions crypto or investments. Offers of easy returns are a common scam.',
   },
-  reportThis: 'Report',
+  reportThis: 'Report this message',
   unkindTitle: 'This might come across as hurtful.',
   unkindConfirm: 'Send anyway?',
   sendAnyway: 'Send anyway',
