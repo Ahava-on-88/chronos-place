@@ -15,7 +15,9 @@ import { MAX_TEXT_LENGTH } from '@/lib/chat/message';
 import { ConfirmDialog } from '@/components/discovery/ConfirmDialog';
 import { messageOf } from '@/lib/graphql-errors';
 import { SAFETY } from '@/lib/chat/safety-checks';
-import { CHAT_COPY, SAFETY_COPY } from './chat-copy';
+import { hides } from '@/lib/chat/filters';
+import { CHAT_COPY, FILTER_COPY, SAFETY_COPY } from './chat-copy';
+import { HiddenWordsDialog } from './HiddenWordsDialog';
 import { EndedChat } from './EndedChat';
 import { HealthCardDialog } from './HealthCardDialog';
 import { ChatFile } from './ChatFile';
@@ -50,6 +52,10 @@ export function ChatThread({ matchId }: { matchId: string }) {
   /** A draft held back for "Send anyway", and whether to show support lines (M5.4, on device). */
   const [held, setHeld] = useState<string | undefined>();
   const [support, setSupport] = useState(false);
+  /** Hidden words (M5.6) and the messages the member chose to show anyway. */
+  const [hiddenWords, setHiddenWords] = useState<string[]>([]);
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const [gone, setGone] = useState(false);
   const [dialog, setDialog] = useState<'share' | 'stop' | 'view' | 'report' | undefined>();
@@ -70,7 +76,10 @@ export function ChatThread({ matchId }: { matchId: string }) {
   }, [matchId, setViewing]);
 
   const reload = useCallback(async () => {
-    if (engine) setItems(await engine.history(matchId));
+    if (!engine) return;
+    // Words first, so a filtered message is never drawn before it is hidden.
+    setHiddenWords(await engine.hiddenWords());
+    setItems(await engine.history(matchId));
   }, [engine, matchId]);
 
   useEffect(() => {
@@ -285,8 +294,23 @@ export function ChatThread({ matchId }: { matchId: string }) {
                     color: item.from === 'me' ? 'var(--color-text-on-brand)' : 'var(--color-text)',
                   }}
                 >
-                  <p className="whitespace-pre-wrap break-words">{item.body}</p>
-                  {item.from === 'them'
+                  {item.from === 'them' && !shown.has(item.id) && hides(item.body, hiddenWords) ? (
+                    <p className="text-sm">
+                      {FILTER_COPY.hidden}{' '}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setShown(new Set([...shown, item.id]));
+                        }}
+                      >
+                        {FILTER_COPY.show}
+                      </Button>
+                    </p>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words">{item.body}</p>
+                  )}
+                  {item.from === 'them' && (shown.has(item.id) || !hides(item.body, hiddenWords))
                     ? SAFETY.incoming(item.body).map((kind) => (
                         <p
                           key={kind}
@@ -455,6 +479,27 @@ export function ChatThread({ matchId }: { matchId: string }) {
           accountId={match.profile.id}
           onClose={() => {
             setDialog(undefined);
+          }}
+        />
+      ) : null}
+      {state === 'ready' ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            setFiltersOpen(true);
+          }}
+        >
+          {FILTER_COPY.open}
+        </Button>
+      ) : null}
+      {filtersOpen && engine ? (
+        <HiddenWordsDialog
+          engine={engine}
+          onClose={(words) => {
+            if (words) setHiddenWords(words);
+            setFiltersOpen(false);
           }}
         />
       ) : null}

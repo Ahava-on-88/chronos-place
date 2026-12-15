@@ -332,6 +332,34 @@ test('warns about money requests and hurtful drafts on the device only (M5.4)', 
   await kagiso.context.close();
 });
 
+test('hides received messages with words the member chose (M5.6)', async ({ browser }) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await kagiso.page.goto(`/chat/${MATCH}`);
+  await thandi.page.goto(`/chat/${MATCH}`);
+
+  await kagiso.page.getByRole('button', { name: 'Hidden words' }).click();
+  const dialog = kagiso.page.getByRole('dialog', { name: 'Hide messages with these words' });
+  await dialog.getByRole('textbox').fill('pineapple');
+  await expectAccessible(kagiso.page, 'hidden words');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  await composer(thandi.page, 'Kagiso').fill('Do you like Pineapple on pizza?');
+  await thandi.page.getByRole('button', { name: 'Send' }).click();
+  const log = kagiso.page.getByRole('log');
+  await expect(log.getByText('Hidden because it contains a word you chose.')).toBeVisible();
+  await expect(log.getByText('Do you like Pineapple on pizza?')).toHaveCount(0);
+  await log.getByRole('button', { name: 'Show message' }).click();
+  await expect(log.getByText('Do you like Pineapple on pizza?')).toBeVisible();
+
+  // The list never reached the server.
+  const sent = JSON.stringify([...thandi.calls, ...kagiso.calls].map((c) => c.variables));
+  expect(sent).not.toContain('pineapple');
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
 test('shows a new message in the tab title without saying who or what', async ({ browser }) => {
   const relay = new Relay();
   const thandi = await member(browser, relay, THANDI, KAGISO);
