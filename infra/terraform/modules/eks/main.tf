@@ -387,15 +387,152 @@ resource "aws_iam_role" "karpenter" {
   tags               = local.common_tags
 }
 
+# Scoped to this cluster, after Karpenter v1's reference controller policy (Checkov CKV_AWS_108,
+# 109, 110, 111 and 356): Karpenter may only launch, tag and terminate EC2 resources that carry this
+# cluster's ownership tag and a Karpenter node pool tag, may pass only the node role, and may read
+# only in this region. Describe* and pricing:GetProducts cannot be limited to a resource in IAM.
+locals {
+  karpenter_ec2 = "arn:${local.partition}:ec2:${local.region}"
+  karpenter_owned_resources = [
+    "${local.karpenter_ec2}:*:fleet/*",
+    "${local.karpenter_ec2}:*:instance/*",
+    "${local.karpenter_ec2}:*:volume/*",
+    "${local.karpenter_ec2}:*:network-interface/*",
+    "${local.karpenter_ec2}:*:launch-template/*",
+    "${local.karpenter_ec2}:*:spot-instances-request/*",
+  ]
+}
+
 data "aws_iam_policy_document" "karpenter_permissions" {
   statement {
-    sid    = "Karpenter"
+    sid     = "AllowScopedEC2InstanceAccessActions"
+    effect  = "Allow"
+    actions = ["ec2:RunInstances", "ec2:CreateFleet"]
+    resources = [
+      "${local.karpenter_ec2}::image/*",
+      "${local.karpenter_ec2}::snapshot/*",
+      "${local.karpenter_ec2}:*:security-group/*",
+      "${local.karpenter_ec2}:*:subnet/*",
+    ]
+  }
+
+  statement {
+    sid       = "AllowScopedEC2LaunchTemplateAccessActions"
+    effect    = "Allow"
+    actions   = ["ec2:RunInstances", "ec2:CreateFleet"]
+    resources = ["${local.karpenter_ec2}:*:launch-template/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/kubernetes.io/cluster/${local.cluster_name}"
+      values   = ["owned"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:ResourceTag/karpenter.sh/nodepool"
+      values   = ["*"]
+    }
+  }
+
+  statement {
+    sid       = "AllowScopedEC2InstanceActionsWithTags"
+    effect    = "Allow"
+    actions   = ["ec2:RunInstances", "ec2:CreateFleet", "ec2:CreateLaunchTemplate"]
+    resources = local.karpenter_owned_resources
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/kubernetes.io/cluster/${local.cluster_name}"
+      values   = ["owned"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/eks:eks-cluster-name"
+      values   = [local.cluster_name]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/karpenter.sh/nodepool"
+      values   = ["*"]
+    }
+  }
+
+  statement {
+    sid       = "AllowScopedResourceCreationTagging"
+    effect    = "Allow"
+    actions   = ["ec2:CreateTags"]
+    resources = local.karpenter_owned_resources
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/kubernetes.io/cluster/${local.cluster_name}"
+      values   = ["owned"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/eks:eks-cluster-name"
+      values   = [local.cluster_name]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:CreateAction"
+      values   = ["RunInstances", "CreateFleet", "CreateLaunchTemplate"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/karpenter.sh/nodepool"
+      values   = ["*"]
+    }
+  }
+
+  statement {
+    sid       = "AllowScopedResourceTagging"
+    effect    = "Allow"
+    actions   = ["ec2:CreateTags"]
+    resources = ["${local.karpenter_ec2}:*:instance/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/kubernetes.io/cluster/${local.cluster_name}"
+      values   = ["owned"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:ResourceTag/karpenter.sh/nodepool"
+      values   = ["*"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "aws:RequestTag/eks:eks-cluster-name"
+      values   = [local.cluster_name]
+    }
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values   = ["eks:eks-cluster-name", "karpenter.sh/nodeclaim", "Name"]
+    }
+  }
+
+  statement {
+    sid     = "AllowScopedDeletion"
+    effect  = "Allow"
+    actions = ["ec2:TerminateInstances", "ec2:DeleteLaunchTemplate"]
+    resources = [
+      "${local.karpenter_ec2}:*:instance/*",
+      "${local.karpenter_ec2}:*:launch-template/*",
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/kubernetes.io/cluster/${local.cluster_name}"
+      values   = ["owned"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:ResourceTag/karpenter.sh/nodepool"
+      values   = ["*"]
+    }
+  }
+
+  statement {
+    sid    = "AllowRegionalReadActions"
     effect = "Allow"
     actions = [
-      "ec2:CreateFleet",
-      "ec2:CreateLaunchTemplate",
-      "ec2:CreateTags",
-      "ec2:DeleteLaunchTemplate",
       "ec2:DescribeAvailabilityZones",
       "ec2:DescribeImages",
       "ec2:DescribeInstances",
@@ -405,13 +542,39 @@ data "aws_iam_policy_document" "karpenter_permissions" {
       "ec2:DescribeSecurityGroups",
       "ec2:DescribeSpotPriceHistory",
       "ec2:DescribeSubnets",
-      "ec2:RunInstances",
-      "ec2:TerminateInstances",
-      "iam:PassRole",
-      "pricing:GetProducts",
-      "ssm:GetParameter",
     ]
     resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [local.region]
+    }
+  }
+
+  statement {
+    sid       = "AllowSSMReadActions"
+    effect    = "Allow"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:${local.partition}:ssm:${local.region}::parameter/aws/service/*"]
+  }
+
+  statement {
+    sid       = "AllowPricingReadActions"
+    effect    = "Allow"
+    actions   = ["pricing:GetProducts"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "AllowPassingInstanceRole"
+    effect    = "Allow"
+    actions   = ["iam:PassRole"]
+    resources = [aws_iam_role.node.arn]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["ec2.amazonaws.com"]
+    }
   }
 
   statement {

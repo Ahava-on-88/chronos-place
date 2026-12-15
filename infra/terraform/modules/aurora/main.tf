@@ -13,7 +13,7 @@
 #   - Automated backups (retention per env)
 #   - Enhanced monitoring + Performance Insights
 #   - No public accessibility
-#   - Credentials stored in Secrets Manager with automatic rotation
+#   - Master password managed and rotated by RDS in Secrets Manager
 #   - Deletion protection enabled by default
 ################################################################################
 
@@ -23,10 +23,6 @@ terraform {
     aws = {
       source  = "hashicorp/aws"
       version = "~> 5.0"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
     }
   }
 }
@@ -80,34 +76,9 @@ resource "aws_security_group" "aurora" {
 }
 
 # ---------------------------------------------------------------------------
-# Secrets Manager: master credentials
+# Master credentials: RDS keeps the password in Secrets Manager and rotates it
+# (every 7 days by default), so it never appears in Terraform state (Checkov CKV2_AWS_57).
 # ---------------------------------------------------------------------------
-resource "random_password" "master" {
-  length           = 32
-  special          = true
-  override_special = "!#$%&*()-_=+[]{}<>:?"
-}
-
-resource "aws_secretsmanager_secret" "master_credentials" {
-  name                    = "${local.cluster_id}/master-credentials"
-  description             = "Master credentials for ${local.cluster_id} Aurora cluster"
-  kms_key_id              = var.secrets_kms_key_arn
-  recovery_window_in_days = 7
-
-  tags = local.common_tags
-}
-
-resource "aws_secretsmanager_secret_version" "master_credentials" {
-  secret_id = aws_secretsmanager_secret.master_credentials.id
-  secret_string = jsonencode({
-    username = var.master_username
-    password = random_password.master.result
-    engine   = "aurora-postgresql"
-    host     = aws_rds_cluster.this.endpoint
-    port     = 5432
-    dbname   = var.database_name
-  })
-}
 
 # ---------------------------------------------------------------------------
 # Parameter groups
@@ -156,7 +127,9 @@ resource "aws_rds_cluster" "this" {
   engine_version     = var.engine_version
   database_name      = var.database_name
   master_username    = var.master_username
-  master_password    = random_password.master.result
+
+  manage_master_user_password   = true
+  master_user_secret_kms_key_id = var.secrets_kms_key_arn
 
   db_subnet_group_name            = aws_db_subnet_group.this.name
   vpc_security_group_ids          = [aws_security_group.aurora.id]
