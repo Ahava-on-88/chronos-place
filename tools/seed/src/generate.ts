@@ -229,7 +229,12 @@ export function generate(options: SeedOptions = {}): {
 
   // One in ten members has liked or passed on about 30 others from their own area.
   const byArea = new Map<string, SeedMember[]>();
-  for (const m of members) byArea.set(m.area, [...(byArea.get(m.area) ?? []), m]);
+  for (const m of members) {
+    // Append in place: copying the list for every member made this quadratic (minutes at 200,000).
+    const pool = byArea.get(m.area);
+    if (pool) pool.push(m);
+    else byArea.set(m.area, [m]);
+  }
   const decisions: SeedDecision[] = [];
   const seen = new Set<string>();
   for (const m of members) {
