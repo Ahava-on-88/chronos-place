@@ -308,12 +308,17 @@ test('warns about money requests and hurtful drafts on the device only (M5.4)', 
   const relay = new Relay();
   const thandi = await member(browser, relay, THANDI, KAGISO);
   const kagiso = await member(browser, relay, KAGISO, THANDI);
-  await kagiso.page.goto(`/chat/${MATCH}`);
+  // Thandi's chat opens first so her keys are published before Kagiso writes.
   await thandi.page.goto(`/chat/${MATCH}`);
+  await kagiso.page.goto(`/chat/${MATCH}`);
 
   await composer(kagiso.page, 'Thandi').fill('Can you send me R500 for airtime?');
   await kagiso.page.getByRole('button', { name: 'Send' }).click();
+  await expect(thandi.page.getByRole('log').getByText(/send me R500/)).toBeVisible();
   await expect(thandi.page.getByRole('note')).toContainText('This message mentions money.');
+  await expect(
+    thandi.page.getByRole('note').getByRole('button', { name: 'Report this message' }),
+  ).toBeVisible();
   await expectAccessible(thandi.page, 'money warning');
 
   await composer(thandi.page, 'Kagiso').fill("You're pathetic");
