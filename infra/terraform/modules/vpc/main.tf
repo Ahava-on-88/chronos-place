@@ -23,8 +23,17 @@ terraform {
   }
 }
 
+data "aws_region" "current" {}
+
+# Only the named zones are used, so a zone AWS adds to the region later never
+# changes the subnet layout by itself (Checkov CKV_AWS_394).
 data "aws_availability_zones" "available" {
   state = "available"
+
+  filter {
+    name   = "zone-name"
+    values = [for suffix in var.availability_zone_suffixes : "${data.aws_region.current.name}${suffix}"]
+  }
 }
 
 locals {
