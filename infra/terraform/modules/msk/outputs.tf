@@ -1,11 +1,11 @@
 output "cluster_arn" {
-  description = "MSK Serverless cluster ARN."
-  value       = aws_msk_serverless_cluster.this.arn
+  description = "MSK cluster ARN (serverless or provisioned)."
+  value       = local.cluster_arn
 }
 
 output "bootstrap_brokers_iam" {
   description = "Bootstrap broker string for IAM authentication."
-  value       = aws_msk_serverless_cluster.this.bootstrap_brokers_sasl_iam
+  value       = local.serverless ? aws_msk_serverless_cluster.this[0].bootstrap_brokers_sasl_iam : aws_msk_cluster.this[0].bootstrap_brokers_sasl_iam
 }
 
 output "security_group_id" {

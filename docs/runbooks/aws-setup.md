@@ -15,12 +15,11 @@ Dev sits mostly idle, but several services charge by the hour even when idle. Th
 | NAT gateway (one, dev) | $0.057 per hour, plus $0.057 per GB | $42 + data |
 | Aurora core + vault (0.5 ACU minimum each) | $0.16 per ACU-hour | $117 + storage |
 | ElastiCache Serverless for Redis (1 GB minimum) | $0.167 per GB-hour | $122 |
-| MSK Serverless (Kafka) | $0.99 per cluster-hour, plus partitions | $724 + partitions |
+| MSK (Kafka), 2 × kafka.t3.small with 10 GB each | $0.0593 per broker-hour, plus $0.1309 per GB-month | $87 + $3 |
 | Backup storage beyond the free amount | $0.025 per GB-month | a few dollars for dev |
 
-**Total: about $1,160 a month before storage, data transfer, logs and keys.** Kafka is about 60% of it. Two cheaper choices for dev are open decisions:
+**Total: about $525 a month before data transfer, logs and keys.** Dev uses a small provisioned Kafka cluster because MSK Serverless would cost $724 a month on its own; staging and production can switch with `cluster_type = "serverless"` when traffic grows. One cheaper choice for dev is still open:
 
-- **Kafka:** a small provisioned MSK cluster (2 × kafka.t3.small at $0.0593 per broker-hour) is about $87 a month instead of $724.
 - **Cache:** ElastiCache Serverless for Valkey (Redis-compatible) bills from a smaller minimum at $0.112 per GB-hour.
 
 Set a budget alert in step 3 so a surprise bill can't build up.
@@ -37,7 +36,7 @@ af-south-1 is an opt-in region. Account menu → **Account** → **AWS Regions**
 
 ## 3. Add a budget alert (**you**)
 
-**Billing and Cost Management** → **Budgets** → **Create budget** → **Monthly cost budget**. Pick an amount (for example $1,300 to start) and your email. AWS emails you at 85% and 100%.
+**Billing and Cost Management** → **Budgets** → **Create budget** → **Monthly cost budget**. Pick an amount (for example $600 to start) and your email. AWS emails you at 85% and 100%.
 
 ## 4. Make an everyday admin sign-in (**you**)
 

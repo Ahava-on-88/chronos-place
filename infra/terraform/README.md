@@ -13,7 +13,7 @@ infra/terraform/
     eks/              EKS cluster, managed node groups, Karpenter, OIDC, add-ons
     aurora/           Aurora PostgreSQL Serverless v2 (core + vault tiers)
     elasticache/      ElastiCache Serverless for Redis
-    msk/              Amazon MSK Serverless (Kafka)
+    msk/              Amazon MSK (Kafka): serverless or small provisioned
     s3/               Media + assets + logs buckets, erasure ledger (Object Lock), CloudFront
     kms/              Per-domain CMKs (core_db, vault_db, vault_data, elasticache, etc.)
     secrets/          Secrets Manager IAM + External Secrets Operator IRSA role
