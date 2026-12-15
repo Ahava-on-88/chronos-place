@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package chronos.payments.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Plans and entitlements (TASKS M6.2 and M6.3). Purchases arrive as store webhooks; this API only
+// reads the result.
+//
+// Conventions
+// - Callers are authenticated by mTLS identity and checked against a per-method allow-list (M2.5).
+// - Safety, reporting, verification and privacy controls never depend on the plan (PRD pricing
+//   ethics). Callers gate paid features only.
+service PaymentsService {
+  // The plan in force now for one member. A member with no purchase is on Free. Caller: gateway.
+  rpc GetEntitlement(GetEntitlementRequest) returns (GetEntitlementResponse);
+}
+
+enum Tier {
+  TIER_UNSPECIFIED = 0;
+  TIER_FREE = 1;
+  TIER_PLUS = 2;
+  TIER_PREMIUM = 3;
+}
+
+message GetEntitlementRequest {
+  string account_id = 1;
+}
+
+message GetEntitlementResponse {
+  Tier tier = 1;
+  // When the paid plan ends, unless it renews. Unset on Free and on plans with no end date.
+  google.protobuf.Timestamp expires_at = 2;
+}

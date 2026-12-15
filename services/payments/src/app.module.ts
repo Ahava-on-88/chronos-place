@@ -7,12 +7,13 @@ import {
   type PaymentsRuntime,
   type RuntimeOverrides,
 } from './runtime.js';
+import { PaymentsController } from './payments.controller.js';
 import { PAYMENTS_RUNTIME, WebhookController } from './webhook.controller.js';
 
-/** Root module of the payments service (TASKS M6.2). */
+/** Root module of the payments service (TASKS M6.2, M6.3). */
 export function createAppModule(overrides: RuntimeOverrides = {}): Type {
   @Module({
-    controllers: [WebhookController],
+    controllers: [WebhookController, PaymentsController],
     providers: [
       {
         provide: PAYMENTS_RUNTIME,
