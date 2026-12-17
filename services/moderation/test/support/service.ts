@@ -18,6 +18,31 @@ export interface ModerationClient {
     category: number;
     evidence?: { keyId: string; ciphertext: Buffer };
   }) => Observable<{ reportId: string; status: number; createdAt: unknown }>;
+  listQueue: (request: {
+    staffId: string;
+    pageSize?: number;
+    pageToken?: string;
+  }) => Observable<{ items?: WireItem[]; nextPageToken: string }>;
+  claimReport: (request: { reportId: string; staffId: string }) => Observable<{ item: WireItem }>;
+  resolveReport: (request: {
+    reportId: string;
+    staffId: string;
+    action: number;
+    reason: number;
+    suspendDays?: number;
+    photoId?: string;
+  }) => Observable<{ reportId: string; status: number; actionId: string }>;
+}
+
+export interface WireItem {
+  reportId: string;
+  subjectAccountId: string;
+  category: number;
+  severity: number;
+  status: number;
+  overdue: boolean;
+  reviewerStaffId: string;
+  hasEvidence: boolean;
 }
 
 const freePort = (): Promise<number> =>
@@ -32,11 +57,18 @@ const freePort = (): Promise<number> =>
     });
   });
 
-export async function startService(databaseUrl: string, options: { logger?: Logger } = {}) {
+export async function startService(
+  databaseUrl: string,
+  options: { logger?: Logger; now?: () => Date } = {},
+) {
   const bus = new InMemoryEventBus();
   const grpcPort = await freePort();
   const service: RunningService = await bootstrapService({
-    module: createAppModule({ publisher: bus, subscriber: bus }),
+    module: createAppModule({
+      publisher: bus,
+      subscriber: bus,
+      ...(options.now ? { now: options.now } : {}),
+    }),
     extraConfig: moderationConfig,
     grpc: { packageName: MODERATION_PACKAGE, protoPath: MODERATION_PROTO },
     allowList: MODERATION_ALLOW_LIST,

@@ -7,6 +7,7 @@ import type { moderationConfig } from './config.js';
 import { type EventPublisher, OutboxRelay } from './events/outbox.js';
 import { every } from './events/scheduler.js';
 import { ReportStore } from './reports/report-store.js';
+import { ReviewStore } from './reports/review-store.js';
 
 export type ModerationConfig = ServiceConfig<typeof moderationConfig>;
 
@@ -20,6 +21,7 @@ export interface RuntimeOverrides {
 
 export interface ModerationRuntime {
   store: ReportStore;
+  review: ReviewStore;
   close: () => Promise<void>;
 }
 
@@ -35,6 +37,7 @@ export function createModerationRuntime(
   });
   const db = drizzle(pool);
   const store = new ReportStore(db, overrides.now);
+  const review = new ReviewStore(db, overrides.now);
 
   const kafka =
     overrides.publisher === undefined && config.KAFKA_BROKERS
@@ -68,6 +71,7 @@ export function createModerationRuntime(
 
   return {
     store,
+    review,
     close: async () => {
       await subscriber?.close();
       await stopRelay();

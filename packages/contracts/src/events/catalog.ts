@@ -68,6 +68,35 @@ export const eventSchemas = {
       severity: z.enum(['low', 'medium', 'high', 'critical']),
     }),
   ),
+  /**
+   * A moderator acted against a member (TASKS M5.1). Services hide a banned or suspended member;
+   * `until` is set for a suspension only. Never the reason or the report's category.
+   */
+  'member.sanctioned': eventEnvelope(
+    'member.sanctioned',
+    ['moderation'],
+    strictObject({
+      accountId,
+      action: z.enum(['warn', 'suspend', 'ban']),
+      until: timestamp.optional(),
+    }),
+  ),
+  /** A moderator removed a photo; profile stops serving it (TASKS M5.1). */
+  'photo.removed': eventEnvelope(
+    'photo.removed',
+    ['moderation'],
+    strictObject({ photoId: z.uuid(), accountId }),
+  ),
+  /** Tells the reporter their report was closed and whether action was taken (TASKS M5.1). */
+  'report.resolved': eventEnvelope(
+    'report.resolved',
+    ['moderation'],
+    strictObject({
+      reportId: z.uuid(),
+      reporterId: accountId,
+      outcome: z.enum(['action_taken', 'no_action']),
+    }),
+  ),
   'photo.uploaded': eventEnvelope(
     'photo.uploaded',
     ['profile'],

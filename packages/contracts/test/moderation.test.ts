@@ -43,6 +43,17 @@ describe('moderation contract (ADR-0031)', () => {
       expect(names).not.toContain(banned);
   });
 
+  it('closes reports with reason codes only, never free text a moderator could type (M5.1)', () => {
+    expect(fieldsOf('ResolveReportRequest')).toEqual([
+      ['string', 'report_id'],
+      ['string', 'staff_id'],
+      ['Action', 'action'],
+      ['Reason', 'reason'],
+      ['int32', 'suspend_days'],
+      ['string', 'photo_id'],
+    ]);
+  });
+
   it('takes no plaintext from the app, and never needs the selfie check', () => {
     const schema = buildSchema(readFileSync(schemaPath, 'utf8'));
     const input = schema.getType('ReportInput') as GraphQLInputObjectType;

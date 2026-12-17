@@ -5,5 +5,8 @@ export const MODERATION_ALLOW_LIST: AllowList = {
   service: 'chronos.moderation.v1.ModerationService',
   methods: {
     SubmitReport: ['gateway'],
+    ListQueue: ['admin'],
+    ClaimReport: ['admin'],
+    ResolveReport: ['admin'],
   },
 };
