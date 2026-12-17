@@ -19,9 +19,9 @@ Called by the admin console (`apps/admin`, M5.3) with the staff member's identit
   | Severity | Categories                      | Respond within       |
   | -------- | ------------------------------- | -------------------- |
   | critical | threat to out someone, under 18 | 15 minutes (backlog) |
-  | high     | harassment, scam                | 4 hours (proposed)   |
-  | medium   | fake                            | 24 hours (proposed)  |
-  | low      | other                           | 72 hours (proposed)  |
+  | high     | harassment, scam                | 4 hours (approved)   |
+  | medium   | fake                            | 24 hours (approved)  |
+  | low      | other                           | 72 hours (approved)  |
 
 - **`ClaimReport`**: one reviewer at a time. Claiming your own again is harmless; someone else's is refused.
 - **`ResolveReport`**: only the reviewer. An action (no action, warn, suspend for 1 to 365 days, ban, remove photo) and a **reason code**. There is no free text: a note a moderator types could name a condition, and health data stays in `restricted/`.

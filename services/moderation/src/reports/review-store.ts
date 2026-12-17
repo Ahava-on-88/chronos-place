@@ -13,8 +13,8 @@ export type Status = 'received' | 'in_review' | 'actioned' | 'dismissed';
 
 /**
  * How soon a report of each severity should get a moderator's response (TASKS M5.1). Outing threats
- * and possible minors: 15 minutes, from the backlog. The other three are proposed and wait for
- * approval with the moderation team's staffing plan.
+ * and possible minors: 15 minutes, from the backlog. The other three were approved by the product
+ * owner on 2026-12-17.
  */
 export const RESPONSE_TARGET_MINUTES: Record<Severity, number> = {
   critical: 15,
