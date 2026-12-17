@@ -5,6 +5,7 @@ import {
   type ReadinessRegistry,
   type ServiceConfig,
 } from '@chronos/service-kit';
+import { redisFromConfig } from '@chronos/redis';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import type { messagingConfig } from './config.js';
@@ -66,7 +67,13 @@ export function createMessagingRuntime(
   let nudges = overrides.nudges;
   if (nudges === undefined) {
     if (config.REDIS_URL) {
-      nudges = new RedisNudges(config.REDIS_URL.reveal(), logger);
+      nudges = new RedisNudges(
+        redisFromConfig(config.REDIS_URL.reveal(), config, {
+          lazyConnect: false,
+          maxRetriesPerRequest: 1,
+        }),
+        logger,
+      );
     } else {
       logger.warn('chat nudges disabled: REDIS_URL is not set');
       nudges = NO_NUDGES;

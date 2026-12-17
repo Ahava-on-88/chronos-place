@@ -1,6 +1,6 @@
 import { CHAT_NUDGE_CHANNEL, chatNudgeSchema } from '@chronos/contracts/chat';
 import type { Logger } from '@chronos/logger';
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
 
 type Listener = () => void;
 
@@ -48,9 +48,10 @@ export class NudgeHub {
 export class RedisNudgeHub extends NudgeHub {
   readonly #redis: Redis;
 
-  constructor(url: string, logger: Logger) {
+  /** `redis` is a connection of its own: subscribing takes it over. */
+  constructor(redis: Redis, logger: Logger) {
     super();
-    this.#redis = new Redis(url, { maxRetriesPerRequest: null });
+    this.#redis = redis;
     this.#redis.on('error', (err: unknown) => {
       logger.warn({ err }, 'chat nudge subscription error');
     });

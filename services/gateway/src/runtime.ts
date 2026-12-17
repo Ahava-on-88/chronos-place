@@ -1,7 +1,8 @@
 import type { Logger } from '@chronos/logger';
 import { grpcClientCredentials, type ServiceConfig } from '@chronos/service-kit';
 import { AccountStatus } from '@chronos/contracts/identity';
-import { Redis } from 'ioredis';
+import { redisFromConfig } from '@chronos/redis';
+import type { Redis } from 'ioredis';
 import type { AccountInfo, AccountState } from './auth/guard.js';
 import { type RefreshLock, RedisRefreshLock } from './auth/refresh-lock.js';
 import { SigningKeyCache } from './auth/signing-keys.js';
@@ -148,11 +149,16 @@ export function createGatewayRuntime(
   if (!development && config.CHAT_SOCKET_ORIGINS === undefined) {
     throw new Error('CHAT_SOCKET_ORIGINS is required outside development');
   }
-  const nudges = overrides.nudges ?? new RedisNudgeHub(config.REDIS_URL.reveal(), logger);
+  const nudges =
+    overrides.nudges ??
+    new RedisNudgeHub(
+      redisFromConfig(config.REDIS_URL.reveal(), config, { maxRetriesPerRequest: null }),
+      logger,
+    );
 
   const needsRedis = !overrides.refreshLock || !overrides.rateLimitStore;
   const redis = needsRedis
-    ? new Redis(config.REDIS_URL.reveal(), { maxRetriesPerRequest: 2 })
+    ? redisFromConfig(config.REDIS_URL.reveal(), config, { maxRetriesPerRequest: 2 })
     : undefined;
   const refreshLock = overrides.refreshLock ?? new RedisRefreshLock(redis as Redis);
   const rateLimiter = new RateLimiter(

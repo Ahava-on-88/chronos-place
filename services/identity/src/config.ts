@@ -1,5 +1,6 @@
 import { hostList, httpUrl, postgresUrl, redisUrl, secret } from '@chronos/config';
 import { z } from 'zod';
+import { redisIamConfig } from '@chronos/redis';
 
 /**
  * The identity service's own settings, merged with the kit's (ADR-0018). Secrets come from the
@@ -8,6 +9,8 @@ import { z } from 'zod';
 export const identityConfig = {
   DATABASE_URL: postgresUrl,
   REDIS_URL: redisUrl,
+  /** IAM sign-in to ElastiCache (ADR-0033). Unset locally. */
+  ...redisIamConfig,
   /** LocalStack in development; unset in AWS. */
   KMS_ENDPOINT: httpUrl.optional(),
   /** Symmetric KMS key that wraps the per-account data keys. */

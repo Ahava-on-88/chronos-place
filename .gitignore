@@ -37,3 +37,4 @@ apps/web/test-results/
 
 # Local mTLS certificates (pnpm dev:certs). Private keys: never commit.
 tools/.certs/
+dump.rdb

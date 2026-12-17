@@ -9,7 +9,7 @@ import {
   type ServiceConfig,
 } from '@chronos/service-kit';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Redis } from 'ioredis';
+import { redisFromConfig } from '@chronos/redis';
 import pg from 'pg';
 import { DrizzleAccountStore } from './accounts/account-store.js';
 import { AccountService, SIGN_IN_STATUSES } from './accounts/account.service.js';
@@ -195,7 +195,7 @@ export function createIdentityRuntime(
 
   const pool = new pg.Pool({ connectionString: config.DATABASE_URL.reveal(), max: 10 });
   const db = drizzle(pool);
-  const redis = new Redis(config.REDIS_URL.reveal(), { maxRetriesPerRequest: 2 });
+  const redis = redisFromConfig(config.REDIS_URL.reveal(), config, { maxRetriesPerRequest: 2 });
   const kms = new KMSClient({
     region: config.AWS_REGION,
     ...(config.KMS_ENDPOINT ? { endpoint: config.KMS_ENDPOINT } : {}),

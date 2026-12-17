@@ -24,11 +24,6 @@ variable "kms_key_arn" {
   type        = string
 }
 
-variable "secrets_kms_key_arn" {
-  description = "KMS key ARN for Secrets Manager."
-  type        = string
-}
-
 variable "max_data_storage_gb" {
   description = "Maximum data storage in GB for serverless cache."
   type        = number

@@ -1,5 +1,6 @@
 import { hostList, httpUrl, postgresUrl, redisUrl, secret } from '@chronos/config';
 import { z } from 'zod';
+import { redisIamConfig } from '@chronos/redis';
 
 /** The messaging service's own settings, merged with the kit's. */
 export const messagingConfig = {
@@ -19,6 +20,8 @@ export const messagingConfig = {
    * apps only see new messages when they next fetch.
    */
   REDIS_URL: redisUrl.optional(),
+  /** IAM sign-in to ElastiCache (ADR-0033). Unset locally. */
+  ...redisIamConfig,
   /**
    * The private bucket for encrypted chat photos and voice notes (ADR-0032). Unset in development
    * keeps them in memory; required elsewhere.
