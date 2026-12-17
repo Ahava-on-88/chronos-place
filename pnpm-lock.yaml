@@ -1094,6 +1094,9 @@ importers:
       '@chronos/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@chronos/redis':
+        specifier: workspace:*
+        version: link:../../packages/redis
       '@chronos/seed':
         specifier: workspace:*
         version: link:../seed
