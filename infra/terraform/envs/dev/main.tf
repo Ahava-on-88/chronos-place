@@ -278,6 +278,7 @@ module "privatelink" {
 
   core_account_id        = var.core_account_id
   core_account_vpc_cidrs = [module.vpc.vpc_cidr]
+  target_cidrs           = [module.vpc.vpc_cidr]
 
   tags = local.common_tags
 }

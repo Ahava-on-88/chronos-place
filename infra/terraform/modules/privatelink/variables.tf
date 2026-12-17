@@ -17,6 +17,11 @@ variable "core_account_vpc_cidrs" {
   type        = list(string)
 }
 
+variable "target_cidrs" {
+  description = "CIDR blocks of the disclosure-service pods (the restricted VPC), for NLB egress and health checks."
+  type        = list(string)
+}
+
 variable "tags" {
   type    = map(string)
   default = {}

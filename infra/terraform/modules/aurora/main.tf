@@ -10,7 +10,7 @@
 #   - Serverless v2 with configurable ACU min/max
 #   - Multi-AZ (writer + 1 reader by default)
 #   - Encryption at rest via KMS
-#   - Automated backups (retention per env)
+#   - Automated backups and a daily AWS Backup plan (retention per env, max 30 days)
 #   - Enhanced monitoring + Performance Insights
 #   - No public accessibility
 #   - Master password managed and rotated by RDS in Secrets Manager

@@ -32,3 +32,8 @@ output "database_name" {
   description = "Name of the initial database."
   value       = aws_rds_cluster.this.database_name
 }
+
+output "backup_vault_arn" {
+  description = "AWS Backup vault ARN for this cluster."
+  value       = aws_backup_vault.this.arn
+}

@@ -46,6 +46,11 @@ resource "aws_lb" "disclosure" {
   internal           = true
   load_balancer_type = "network"
   subnets            = var.subnet_ids
+  security_groups    = [aws_security_group.disclosure_nlb.id]
+
+  # Apply the security group's inbound rules to PrivateLink traffic too, so
+  # only the core VPC's endpoint addresses can reach the disclosure-service.
+  enforce_security_group_inbound_rules_on_private_link_traffic = "on"
 
   enable_deletion_protection       = true # every env (Checkov CKV_AWS_150)
   enable_cross_zone_load_balancing = true
@@ -100,7 +105,9 @@ resource "aws_vpc_endpoint_service" "disclosure" {
 }
 
 # ---------------------------------------------------------------------------
-# Security group for the NLB (only core account CIDR via PrivateLink)
+# Security group for the NLB (only core account CIDR via PrivateLink).
+# Adding a security group to an existing NLB replaces it; dev has not been
+# applied yet, so nothing live is replaced.
 # ---------------------------------------------------------------------------
 resource "aws_security_group" "disclosure_nlb" {
   name        = "${var.prefix}-${var.env}-disclosure-nlb-sg"
@@ -113,6 +120,14 @@ resource "aws_security_group" "disclosure_nlb" {
     to_port     = 50051
     protocol    = "tcp"
     cidr_blocks = var.core_account_vpc_cidrs
+  }
+
+  egress {
+    description = "gRPC and health checks to disclosure-service pods"
+    from_port   = 50051
+    to_port     = 50051
+    protocol    = "tcp"
+    cidr_blocks = var.target_cidrs
   }
 
   tags = merge(local.common_tags, { Name = "${var.prefix}-${var.env}-disclosure-nlb-sg" })
