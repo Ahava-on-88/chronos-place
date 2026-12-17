@@ -101,19 +101,46 @@ Tasks marked **[approval]** touch auth, crypto, the restricted zone, schemas or 
 
 ## M4 — Messaging (outline)
 - M4.1 Spike: libsignal in the browser (self-built WebAssembly with audit, or chat held until native) and on React Native → ADR (ADR-0017 open question). **Done 2026-11-29: ADR-0028, vodozemac (Olm) on every platform.**
-- M4.2 Key directory and envelope relay service
-- M4.3 Web chat (text, photos, voice notes with transcription)
+- M4.2 Key directory and envelope relay service. **Done: ADR-0029, `services/messaging`.**
+- M4.3 Web chat (text, photos, voice notes with transcription). **Done 2026-12-14: ADR-0030, ADR-0032.**
 - M4.4 Disclosure card flow. **Done 2026-12-01: ADR-0030 i.**
 - M4.5 Report with forwarded decrypted messages. **Done 2026-12-01: ADR-0031, `services/moderation` intake, sealed evidence (HPKE), report and block from the chat.**
 
-## M5 — Trust, safety and admin (outline)
-- Moderation service, image/text classifiers, severity queues, admin console (Next.js), staff SSO + JIT access, audit views, enforcement actions, scam pattern detection, date-safety features.
+## M5 — Trust, safety and admin
 
-## M6 — Notifications and payments (outline)
-- Content-free push and email, RevenueCat entitlements, tiers (Free, Plus, Premium), paywall that never gates safety features.
+Chat is end-to-end encrypted, so the server never reads messages. Anything that inspects chat text (scam patterns, toxicity, distress keywords) runs in the member's own browser or app; only a report sends decrypted messages to moderators (ADR-0031).
 
-## M7 — Beta hardening (outline)
-- Load tests, external penetration test, DR drill, observability SLOs, legal review sign-off, private beta release.
+- **M5.1 Review queues and enforcement [approval]** — severity-ordered queues in `services/moderation`; outing and blackmail reports at the top with a 15-minute response target; actions (warn, suspend, ban, remove photo) with reasons; `member.sanctioned` event; reporters are told the outcome. AC: queue order and SLA timers tested; a ban hides the member everywhere (integration test); no health data in events or logs (privacy test).
+- **M5.2 Staff identity and access [approval]** — OIDC sign-in for staff with phishing-resistant MFA required from the identity provider; roles (support, moderator, senior moderator, compliance, admin); just-in-time elevation with approval and expiry; every staff action audited. AC: expired elevation is refused; audit rows cannot be updated or deleted.
+- **M5.3 Admin console** — `apps/admin` (Next.js, own origin and session, never shared with the member app): queues, report detail, opening sealed evidence (time-limited, logged), enforcement actions, audit views. AC: Playwright covers triage to action; health data shown only on reports that need it, with the access logged.
+- **M5.4 In-chat safety checks** — on-device detection of money requests, off-platform links and crypto talk with a gentle warning; toxicity check before sending; distress keywords show support lines without telling anyone. Rules ship as data, not code. AC: unit tests for each pattern; nothing about a match leaves the device unless the member reports.
+- **M5.5 Photo screening** — image classifier behind an interface, run on `photo.uploaded`; nudity, violence and fake-cure promotion go to review before showing. AC: a flagged photo is never served to other members (test).
+- **M5.6 Member message filters** — members choose who can message them first and hide messages with words they pick (on device). AC: filters apply before a message is shown.
+- **M5.7 Date safety** — safety tips before a first meeting, check-in timer, share-my-date with a trusted contact by SMS or email (content-free about health). AC: a missed check-in alerts the trusted contact; the message names no condition.
+- **M5.8 Repeat-offender blocking [approval]** — device and phone signals so banned members can't simply sign up again, stored hashed. AC: a banned phone number cannot re-register; signals are erased with the account.
 
-## M8 — Native mobile app (outline, ADR-0017)
-- Expo app in `apps/mobile` with Expo Router, TanStack Query and tokens from `packages/ui`; SecureStore, `FLAG_SECURE` / iOS snapshot blur, app lock, alternate icons (spec section 9); Maestro E2E; EAS Build.
+## M6 — Notifications and payments
+
+- **M6.1 Notifications service** — `services/notifications`: device and web-push subscriptions, content-free templates ("You have a new message"), email and SMS behind provider interfaces, Kafka consumers for match, message and safety events, quiet hours. AC: privacy test proves no names, message text or health data in any payload; consumers are idempotent.
+- **M6.2 Payments service [approval]** — `services/payments`: entitlements from the store's webhook (RevenueCat for native, a South African card provider for web), signature checks, `entitlement.changed` events. AC: replayed or unsigned webhooks are refused; entitlements survive a provider outage.
+- **M6.3 Tier limits** — daily like limit on Free; see who liked you, advanced filters, private mode and travel mode on Plus; priority placement on Premium. Safety, reporting, verification and privacy controls stay free. AC: tests prove no safety feature checks a tier.
+- **M6.4 Web plans and cancellation** — plans page, checkout handoff, one-tap cancel, regional prices. AC: Playwright covers subscribe and cancel; cancel takes one step from settings.
+
+## M7 — Beta hardening
+
+- **M7.1 Delivery pipeline [approval]** — image builds to ECR from main (signed with cosign, SBOM attached), Helm charts per service in `infra/k8s`, Argo CD apps per environment, External Secrets, Istio ambient policies mirroring the gRPC allow-lists (ADR-0004). AC: dev syncs from Git; an unsigned image is refused by admission policy.
+- **M7.2 Threat models** — STRIDE per epic in `docs/threat-models/`. AC: one per milestone, each with owners for open risks.
+- **M7.3 Load tests** — k6 scripts in `tools/load` for feed, like and messaging at 10× expected peak. AC: p95 under 300 ms in dev at the agreed scale.
+- **M7.4 Observability and SLOs** — dashboards and error-budget alerts for the SLOs in spec section 11. AC: an injected failure pages within 5 minutes.
+- **M7.5 Restore drill** — scripted vault restore with ledger replay (`docs/runbooks/vault-restore.md`). AC: drill run and recorded.
+- **M7.6 ZAP baseline** — OWASP ZAP baseline scan of the web app in CI. AC: no high findings.
+- **M7.7 Private beta** — external penetration test, legal review sign-off, invite-only beta. These need people outside the team.
+
+## M8 — Native mobile app (ADR-0017)
+
+- **M8.1 Expo shell** — `apps/mobile` with Expo Router, TanStack Query and tokens from `packages/ui`; sign-in and onboarding.
+- **M8.2 Device security** — SecureStore for tokens and chat keys, app lock (PIN or biometrics), quick exit, alternate neutral icons.
+- **M8.3 Screen protection** — `FLAG_SECURE` on Android and app-switcher blur on iOS for health screens.
+- **M8.4 Native chat** — vodozemac binding on iOS and Android (ADR-0028), photos and voice notes.
+- **M8.5 Push** — FCM and APNs through `services/notifications`, generic text only.
+- **M8.6 Maestro E2E and EAS Build** — the web journeys on both platforms; store builds.
