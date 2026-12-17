@@ -14,6 +14,17 @@ variable "vpc_cidr" {
   default     = "10.0.0.0/20"
 }
 
+variable "availability_zone_suffixes" {
+  description = "Letters of the availability zones to use, in order (af-south-1 has a, b and c). The first three are used."
+  type        = list(string)
+  default     = ["a", "b", "c"]
+
+  validation {
+    condition     = length(var.availability_zone_suffixes) >= 3
+    error_message = "Name at least three availability zones."
+  }
+}
+
 variable "single_nat_gateway" {
   description = "Use a single NAT gateway for all private subnets. Set true in dev to cut cost."
   type        = bool
