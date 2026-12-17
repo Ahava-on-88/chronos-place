@@ -204,6 +204,11 @@ module "msk" {
   allowed_security_group_ids = [module.eks.cluster_security_group_id]
   logs_kms_key_arn           = module.kms.logs_key_arn
 
+  # Two small brokers cost about $87 a month in af-south-1, against $724 for
+  # MSK Serverless; dev has no real traffic (decided 2026-12-15).
+  cluster_type = "provisioned"
+  kms_key_arn  = module.kms.key_arns["msk"]
+
   tags = local.common_tags
 }
 
