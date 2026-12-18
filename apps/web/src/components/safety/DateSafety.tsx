@@ -316,6 +316,9 @@ function CheckInSection({
     setFailure(undefined);
     try {
       await action();
+      // The clock was last read when the page opened; read it again so a new check-in shows
+      // the time left from now, not from then.
+      setNow(new Date());
       setStatus(done);
       onChange();
     } catch (err) {
