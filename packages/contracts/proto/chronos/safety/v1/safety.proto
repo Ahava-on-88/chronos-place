@@ -7,6 +7,10 @@ import "google/protobuf/timestamp.proto";
 // Date safety (TASKS M5.7): a trusted contact who hears from us when a member misses a check-in
 // after meeting someone.
 //
+// A check-in is open from StartCheckIn until the member says they're safe or cancels it. Once its
+// time passes we email the contact; it stays open until the member checks in, and then the
+// contact gets an all-clear.
+//
 // Conventions
 // - Callers are authenticated by mTLS identity and checked against a per-method allow-list (M2.5).
 // - Nothing here is about health. Messages to a trusted contact never name the app or a condition;
@@ -25,6 +29,15 @@ service SafetyService {
   rpc ConfirmTrustedContact(ConfirmTrustedContactRequest) returns (ConfirmTrustedContactResponse);
   // Removes the member's trusted contact. Safe to repeat. Caller: gateway.
   rpc RemoveTrustedContact(RemoveTrustedContactRequest) returns (RemoveTrustedContactResponse);
+  // Starts a check-in due between 15 minutes and 24 hours from now. FAILED_PRECONDITION without a
+  // contact who agreed; ALREADY_EXISTS while another check-in is open. With share_now the contact
+  // gets the plans straight away. Caller: gateway.
+  rpc StartCheckIn(StartCheckInRequest) returns (StartCheckInResponse);
+  // The member is safe: closes the open check-in. If the contact was already alerted, they get an
+  // all-clear. Safe to repeat. Caller: gateway.
+  rpc CheckInSafe(CheckInSafeRequest) returns (CheckInSafeResponse);
+  // Cancels a check-in whose time hasn't passed. Safe to repeat. Caller: gateway.
+  rpc CancelCheckIn(CancelCheckInRequest) returns (CancelCheckInResponse);
 }
 
 message TrustedContact {
@@ -40,9 +53,20 @@ message GetSafetyRequest {
   string account_id = 1;
 }
 
+message CheckIn {
+  string id = 1;
+  google.protobuf.Timestamp due_at = 2;
+  // The plans the member chose to share with the contact, if any.
+  string details = 3;
+  // Set once the time passed and the contact was emailed.
+  google.protobuf.Timestamp alerted_at = 4;
+}
+
 message GetSafetyResponse {
   // Unset when the member has no trusted contact.
   TrustedContact contact = 1;
+  // The open check-in, if any.
+  CheckIn check_in = 2;
 }
 
 message SetTrustedContactRequest {
@@ -72,3 +96,29 @@ message RemoveTrustedContactRequest {
 }
 
 message RemoveTrustedContactResponse {}
+
+message StartCheckInRequest {
+  string account_id = 1;
+  google.protobuf.Timestamp due_at = 2;
+  // Where and when they're meeting, up to 500 characters, as the member wants the contact to see
+  // it. Optional.
+  string details = 3;
+  // Email the plans to the contact now, not only if the check-in is missed.
+  bool share_now = 4;
+}
+
+message StartCheckInResponse {
+  CheckIn check_in = 1;
+}
+
+message CheckInSafeRequest {
+  string account_id = 1;
+}
+
+message CheckInSafeResponse {}
+
+message CancelCheckInRequest {
+  string account_id = 1;
+}
+
+message CancelCheckInResponse {}

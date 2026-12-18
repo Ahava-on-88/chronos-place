@@ -4,6 +4,7 @@
  * and the member's name are personal data: never logged, never put in events, deleted with the
  * account.
  */
+import { sql } from 'drizzle-orm';
 import {
   customType,
   index,
@@ -12,6 +13,7 @@ import {
   pgSchema,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -42,6 +44,35 @@ export const invitations = safety.table(
     createdAt,
   },
   (t) => [index('invitations_account_idx').on(t.accountId, t.createdAt)],
+);
+
+export const CHECK_IN_STATES = ['active', 'alerted', 'safe', 'cancelled', 'missed'] as const;
+
+/**
+ * Check-ins. `active` until due; then `alerted` (contact emailed) or `missed` (no contact who agreed
+ * by then). `active` and `alerted` are open: one per member, until the member says they're safe or
+ * cancels. The details are the member's own words for their contact: never logged.
+ */
+export const checkIns = safety.table(
+  'check_ins',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id').notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    details: text('details'),
+    state: text('state', { enum: CHECK_IN_STATES }).notNull().default('active'),
+    alertedAt: timestamp('alerted_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [
+    uniqueIndex('check_ins_one_open_idx')
+      .on(t.accountId)
+      .where(sql`${t.state} in ('active', 'alerted')`),
+    index('check_ins_due_idx')
+      .on(t.dueAt)
+      .where(sql`${t.state} = 'active'`),
+  ],
 );
 
 /** Events waiting to be published (account.erasure_confirmed). */

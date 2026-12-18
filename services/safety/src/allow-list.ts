@@ -8,5 +8,8 @@ export const SAFETY_ALLOW_LIST: AllowList = {
     SetTrustedContact: ['gateway'],
     ConfirmTrustedContact: ['gateway'],
     RemoveTrustedContact: ['gateway'],
+    StartCheckIn: ['gateway'],
+    CheckInSafe: ['gateway'],
+    CancelCheckIn: ['gateway'],
   },
 };

@@ -9,6 +9,7 @@ import { createAppModule } from '../../src/app.module.js';
 import { safetyConfig } from '../../src/config.js';
 import { RecordingEmailSender } from '../../src/email/sender.js';
 import { SAFETY_PACKAGE, SAFETY_PROTO } from '../../src/proto.js';
+import { SAFETY_RUNTIME, type SafetyRuntime } from '../../src/runtime.js';
 
 interface Contact {
   name: string;
@@ -16,8 +17,28 @@ interface Contact {
   confirmedAt?: unknown;
 }
 
+/** google.protobuf.Timestamp on the wire, as the gateway will send it. */
+export interface WireTimestamp {
+  seconds: string;
+  nanos: number;
+}
+
+export const wire = (at: Date): WireTimestamp => ({
+  seconds: String(Math.floor(at.getTime() / 1000)),
+  nanos: (at.getTime() % 1000) * 1_000_000,
+});
+
+interface CheckIn {
+  id: string;
+  dueAt: unknown;
+  details?: string;
+  alertedAt?: unknown;
+}
+
 export interface SafetyClient {
-  getSafety: (request: { accountId: string }) => Observable<{ contact?: Contact }>;
+  getSafety: (request: {
+    accountId: string;
+  }) => Observable<{ contact?: Contact; checkIn?: CheckIn }>;
   setTrustedContact: (request: {
     accountId: string;
     contactName: string;
@@ -26,6 +47,14 @@ export interface SafetyClient {
   }) => Observable<{ contact: Contact }>;
   confirmTrustedContact: (request: { token: string }) => Observable<{ memberName: string }>;
   removeTrustedContact: (request: { accountId: string }) => Observable<object>;
+  startCheckIn: (request: {
+    accountId: string;
+    dueAt: WireTimestamp;
+    details?: string;
+    shareNow?: boolean;
+  }) => Observable<{ checkIn: CheckIn }>;
+  checkInSafe: (request: { accountId: string }) => Observable<object>;
+  cancelCheckIn: (request: { accountId: string }) => Observable<object>;
 }
 
 const freePort = (): Promise<number> =>
@@ -85,6 +114,8 @@ export async function startService(
     bus,
     email,
     /** The token from the link in the newest email. */
+    /** Runs the missed check-in sweep now, instead of waiting for the schedule. */
+    alertDue: () => service.app.get<SafetyRuntime>(SAFETY_RUNTIME).alertDue(),
     lastToken: () => /#([A-Za-z0-9_-]{43})$/m.exec(email.sent.at(-1)?.text ?? '')?.[1] ?? '',
     stop: async () => {
       proxy.close();

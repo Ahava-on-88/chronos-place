@@ -4,7 +4,9 @@ import type { ReadinessRegistry, ServiceConfig } from '@chronos/service-kit';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { DEVELOPMENT_ENVIRONMENTS, type safetyConfig } from './config.js';
+import { CheckInStore } from './check-in-store.js';
 import { ContactStore } from './contact-store.js';
+import { alertEmail, formatTime } from './email/messages.js';
 import { type EmailSender, MailpitEmailSender, RecordingEmailSender } from './email/sender.js';
 import { type EventPublisher, OutboxRelay } from './events/outbox.js';
 import { every } from './events/scheduler.js';
@@ -13,6 +15,8 @@ export type SafetyConfig = ServiceConfig<typeof safetyConfig>;
 
 export const SAFETY_RUNTIME = Symbol('SAFETY_RUNTIME');
 export const RELAY_INTERVAL_MS = 1_000;
+/** How often missed check-ins are looked for: an alert goes out within this long of the time. */
+export const ALERT_INTERVAL_MS = 15_000;
 
 /** Thrown at start-up for a configuration that is valid in shape but not allowed here. */
 export class SafetyConfigError extends Error {}
@@ -26,8 +30,14 @@ export interface RuntimeOverrides {
 
 export interface SafetyRuntime {
   contacts: ContactStore;
+  checkIns: CheckInStore;
   email: EmailSender;
   webBaseUrl: string;
+  /** Formats a time for an email, in EMAIL_TIME_ZONE. */
+  formatTime: (at: Date) => string;
+  /** Sends alerts for check-ins whose time has passed; runs on a schedule. */
+  alertDue: () => Promise<number>;
+  now: () => Date;
   close: () => Promise<void>;
 }
 
@@ -55,6 +65,24 @@ export function createSafetyRuntime(
   });
   const db = drizzle(pool);
   const contacts = new ContactStore(db, overrides.now);
+  const checkIns = new CheckInStore(db, overrides.now);
+  const format = (at: Date) => formatTime(at, config.EMAIL_TIME_ZONE);
+  const alertDue = () =>
+    checkIns.alertDue(
+      (recipient, checkIn) =>
+        email.send(
+          alertEmail({
+            to: recipient.email,
+            memberName: recipient.memberName,
+            dueAt: format(checkIn.dueAt),
+            ...(checkIn.details ? { details: checkIn.details } : {}),
+          }),
+        ),
+      (err) => {
+        logger.warn({ err }, 'missed check-in alert not sent; will retry');
+      },
+    );
+  const stopAlerts = every('check-in-alerts', ALERT_INTERVAL_MS, alertDue, logger);
 
   const kafka =
     overrides.publisher === undefined && config.KAFKA_BROKERS
@@ -88,9 +116,14 @@ export function createSafetyRuntime(
 
   return {
     contacts,
+    checkIns,
     email,
     webBaseUrl: config.WEB_BASE_URL,
+    formatTime: format,
+    alertDue,
+    now: overrides.now ?? (() => new Date()),
     close: async () => {
+      await stopAlerts();
       await subscriber?.close();
       await stopRelay();
       await kafka?.close();
