@@ -22,6 +22,7 @@
     "@chronos/config": "workspace:*",
     "@chronos/contracts": "workspace:*",
     "@chronos/logger": "workspace:*",
+    "@chronos/redis": "workspace:*",
     "@chronos/service-kit": "workspace:*",
     "@chronos/session-tokens": "workspace:*",
     "@grpc/grpc-js": "^1.14.7",

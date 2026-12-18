@@ -183,7 +183,6 @@ module "elasticache" {
 
   allowed_security_group_ids = [module.eks.cluster_security_group_id]
   kms_key_arn                = module.kms.key_arns["elasticache"]
-  secrets_kms_key_arn        = module.kms.key_arns["secrets"]
   max_data_storage_gb        = 5
   max_ecpu_per_second        = 5000
 

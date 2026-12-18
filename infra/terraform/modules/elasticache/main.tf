@@ -8,7 +8,8 @@
 # Features:
 #   - Serverless (scales automatically; no manual cluster sizing)
 #   - Encryption in transit (TLS) and at rest (KMS)
-#   - No auth-token plaintext: Secrets Manager holds the token
+#   - IAM sign-in (ADR-0033): no password exists anywhere; pods get short-lived
+#     tokens from their own AWS role
 #   - Private subnets only
 ################################################################################
 
@@ -18,10 +19,6 @@ terraform {
     aws = {
       source  = "hashicorp/aws"
       version = "~> 5.0"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
     }
   }
 }
@@ -33,6 +30,7 @@ locals {
   })
 
   cache_name = "${var.prefix}-${var.env}-redis"
+  app_user   = "${var.prefix}-${var.env}-redis-app"
 }
 
 # ---------------------------------------------------------------------------
@@ -67,28 +65,6 @@ resource "aws_elasticache_subnet_group" "this" {
 }
 
 # ---------------------------------------------------------------------------
-# Auth token (stored in Secrets Manager)
-# ---------------------------------------------------------------------------
-resource "random_password" "auth_token" {
-  length  = 64
-  special = false # ElastiCache auth token: alphanumeric only
-}
-
-resource "aws_secretsmanager_secret" "auth_token" {
-  name                    = "${local.cache_name}/auth-token"
-  description             = "ElastiCache Redis auth token for ${local.cache_name}"
-  kms_key_id              = var.secrets_kms_key_arn
-  recovery_window_in_days = 7
-
-  tags = local.common_tags
-}
-
-resource "aws_secretsmanager_secret_version" "auth_token" {
-  secret_id     = aws_secretsmanager_secret.auth_token.id
-  secret_string = jsonencode({ auth_token = random_password.auth_token.result })
-}
-
-# ---------------------------------------------------------------------------
 # ElastiCache Serverless Cache
 # ---------------------------------------------------------------------------
 resource "aws_elasticache_serverless_cache" "this" {
@@ -120,7 +96,8 @@ resource "aws_elasticache_serverless_cache" "this" {
 }
 
 # ---------------------------------------------------------------------------
-# User group (AUTH token approach via user with password)
+# Users (ADR-0033): the default user is off; the app user signs in with IAM.
+# An IAM user's id and name must be the same.
 # ---------------------------------------------------------------------------
 resource "aws_elasticache_user" "default" {
   user_id       = "${var.prefix}-${var.env}-redis-default"
@@ -131,11 +108,14 @@ resource "aws_elasticache_user" "default" {
 }
 
 resource "aws_elasticache_user" "app" {
-  user_id       = "${var.prefix}-${var.env}-redis-app"
-  user_name     = "chronos-app"
+  user_id       = local.app_user
+  user_name     = local.app_user
   access_string = "on ~* &* +@all -@dangerous"
   engine        = "REDIS"
-  passwords     = [random_password.auth_token.result]
+
+  authentication_mode {
+    type = "iam"
+  }
 }
 
 resource "aws_elasticache_user_group" "this" {
@@ -148,4 +128,27 @@ resource "aws_elasticache_user_group" "this" {
   lifecycle {
     ignore_changes = [user_ids]
   }
+}
+
+# ---------------------------------------------------------------------------
+# Who may sign in (ADR-0033). Attach this policy to the AWS role of each
+# service that uses Redis (gateway, identity, discovery, messaging).
+# ---------------------------------------------------------------------------
+data "aws_iam_policy_document" "connect" {
+  statement {
+    sid     = "RedisIamSignIn"
+    actions = ["elasticache:Connect"]
+    resources = [
+      aws_elasticache_serverless_cache.this.arn,
+      aws_elasticache_user.app.arn,
+    ]
+  }
+}
+
+resource "aws_iam_policy" "connect" {
+  name        = "${local.cache_name}-connect"
+  description = "Sign in to ${local.cache_name} as ${local.app_user} with IAM"
+  policy      = data.aws_iam_policy_document.connect.json
+
+  tags = local.common_tags
 }

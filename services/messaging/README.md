@@ -30,12 +30,13 @@ The chat key directory and encrypted envelope relay (TASKS M4.2, [ADR-0028](../.
 
 ## Configuration
 
-| Variable                | Default           | Notes                                                                 |
-| ----------------------- | ----------------- | --------------------------------------------------------------------- |
-| `DATABASE_URL`          | (required)        | Core database (`messaging` schema).                                   |
-| `MATCHING_GRPC_ADDRESS` | `127.0.0.1:50056` | `GetRelationship`.                                                    |
-| `REDIS_URL`             | (unset)           | Nudges. Unset: no live nudges; apps see messages on their next fetch. |
-| `KAFKA_BROKERS`         | (unset)           | Events in, erasure confirmation out (outbox).                         |
+| Variable                                 | Default           | Notes                                                                                                                   |
+| ---------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                           | (required)        | Core database (`messaging` schema).                                                                                     |
+| `MATCHING_GRPC_ADDRESS`                  | `127.0.0.1:50056` | `GetRelationship`.                                                                                                      |
+| `REDIS_URL`                              | (unset)           | Nudges. Unset: no live nudges; apps see messages on their next fetch.                                                   |
+| `REDIS_IAM_USER`, `REDIS_IAM_CACHE_NAME` | (unset)           | IAM sign-in to ElastiCache (ADR-0033), set together when deployed; `REDIS_URL` must then be `rediss://`. Unset locally. |
+| `KAFKA_BROKERS`                          | (unset)           | Events in, erasure confirmation out (outbox).                                                                           |
 
 gRPC listens on `GRPC_PORT` (locally 50058); only the gateway may call it.
 

@@ -8,6 +8,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { EnvelopeKind } from '@chronos/contracts/messaging';
 import { createLogger } from '@chronos/logger';
+import { createRedis } from '@chronos/redis';
 import { bootstrapService } from '@chronos/service-kit';
 import { status } from '@grpc/grpc-js';
 import { ClientProxyFactory, Transport, type ClientGrpc } from '@nestjs/microservices';
@@ -169,7 +170,8 @@ beforeAll(async () => {
   });
   matching = matchingRun.proxy.getService<Matching>('MatchingService');
   messaging = messagingRun.proxy.getService<Messaging>('MessagingService');
-  if (REDIS_URL) hub = new RedisNudgeHub(REDIS_URL, silent);
+  if (REDIS_URL)
+    hub = new RedisNudgeHub(createRedis(REDIS_URL, { maxRetriesPerRequest: null }), silent);
 }, 120_000);
 
 afterAll(async () => {

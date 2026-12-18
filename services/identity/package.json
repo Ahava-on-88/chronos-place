@@ -27,6 +27,7 @@
     "@chronos/crypto": "workspace:*",
     "@chronos/events": "workspace:*",
     "@chronos/logger": "workspace:*",
+    "@chronos/redis": "workspace:*",
     "@chronos/service-kit": "workspace:*",
     "@chronos/session-tokens": "workspace:*",
     "@nestjs/common": "^12.6.3",

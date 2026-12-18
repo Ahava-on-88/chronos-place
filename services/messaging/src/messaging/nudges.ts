@@ -1,6 +1,6 @@
 import { CHAT_NUDGE_CHANNEL, type ChatNudge } from '@chronos/contracts/chat';
 import type { Logger } from '@chronos/logger';
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
 
 /** Tells gateways that messages are waiting for a member (ADR-0029 g). Best effort. */
 export interface Nudges {
@@ -16,8 +16,8 @@ export class RedisNudges implements Nudges {
   readonly #redis: Redis;
   readonly #logger: Logger;
 
-  constructor(url: string, logger: Logger) {
-    this.#redis = new Redis(url, { lazyConnect: false, maxRetriesPerRequest: 1 });
+  constructor(redis: Redis, logger: Logger) {
+    this.#redis = redis;
     this.#logger = logger;
     this.#redis.on('error', (err: unknown) => {
       this.#logger.warn({ err }, 'nudge connection error');

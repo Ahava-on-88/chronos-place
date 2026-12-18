@@ -17,6 +17,7 @@
     "@chronos/crypto": "workspace:*",
     "@chronos/events": "workspace:*",
     "@chronos/logger": "workspace:*",
+    "@chronos/redis": "workspace:*",
     "@chronos/seed": "workspace:*",
     "@chronos/service-kit": "workspace:*",
     "@chronos/tsconfig": "workspace:*",

@@ -17,12 +17,13 @@ The feed: who a member is shown, in order (TASKS M3.2, [ADR-0026](../../docs/adr
 
 ## Configuration
 
-| Variable                  | Default           | Notes                            |
-| ------------------------- | ----------------- | -------------------------------- |
-| `REDIS_URL`               | (required)        | Feed lists.                      |
-| `PROFILE_GRPC_ADDRESS`    | `127.0.0.1:50053` | `FindCandidates`.                |
-| `MATCHING_GRPC_ADDRESS`   | `127.0.0.1:50056` | `FilterCandidates`.              |
-| `DISCLOSURE_GRPC_ADDRESS` | `127.0.0.1:50055` | `FilterEligibleSubjects` (M3.4). |
+| Variable                                 | Default           | Notes                                                                                                                   |
+| ---------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `REDIS_URL`                              | (required)        | Feed lists.                                                                                                             |
+| `REDIS_IAM_USER`, `REDIS_IAM_CACHE_NAME` | (unset)           | IAM sign-in to ElastiCache (ADR-0033), set together when deployed; `REDIS_URL` must then be `rediss://`. Unset locally. |
+| `PROFILE_GRPC_ADDRESS`                   | `127.0.0.1:50053` | `FindCandidates`.                                                                                                       |
+| `MATCHING_GRPC_ADDRESS`                  | `127.0.0.1:50056` | `FilterCandidates`.                                                                                                     |
+| `DISCLOSURE_GRPC_ADDRESS`                | `127.0.0.1:50055` | `FilterEligibleSubjects` (M3.4).                                                                                        |
 
 gRPC listens on `GRPC_PORT` (locally 50057); only the gateway may call `GetFeed`.
 

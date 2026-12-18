@@ -32,6 +32,18 @@ output "redis_endpoint" {
   value = module.elasticache.endpoint
 }
 
+output "redis_iam_cache_name" {
+  value = module.elasticache.cache_name
+}
+
+output "redis_iam_user" {
+  value = module.elasticache.app_user
+}
+
+output "redis_connect_policy_arn" {
+  value = module.elasticache.connect_policy_arn
+}
+
 output "kafka_bootstrap_brokers" {
   value = module.msk.bootstrap_brokers_iam
 }

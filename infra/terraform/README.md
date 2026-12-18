@@ -12,7 +12,7 @@ infra/terraform/
     vpc/              VPC, 3 AZs, public/private subnets, NAT gateways, Flow Logs
     eks/              EKS cluster, managed node groups, Karpenter, OIDC, add-ons
     aurora/           Aurora PostgreSQL Serverless v2 (core + vault tiers)
-    elasticache/      ElastiCache Serverless for Redis
+    elasticache/      ElastiCache Serverless for Redis, IAM sign-in (ADR-0033)
     msk/              Amazon MSK (Kafka): serverless or small provisioned
     s3/               Media + assets + logs buckets, erasure ledger (Object Lock), CloudFront
     kms/              Per-domain CMKs (core_db, vault_db, vault_data, elasticache, etc.)
@@ -101,6 +101,7 @@ Post-apply Helm/Argo CD installs (not managed by Terraform, lives in `infra/k8s/
 | All storage encrypted at rest (KMS)       | All modules                             |
 | IMDSv2 required on EC2 nodes              | `modules/eks` launch template           |
 | No public DB endpoints                    | `modules/aurora`, `modules/elasticache` |
+| Redis IAM sign-in, no password (ADR-0033) | `modules/elasticache`                   |
 | Object Lock COMPLIANCE on erasure ledger  | `modules/s3`                            |
 | VPC Flow Logs                             | `modules/vpc`                           |
 | Aurora SSL enforced (`rds.force_ssl=1`)   | `modules/aurora` parameter group        |

@@ -4,7 +4,8 @@ import {
   type ReadinessRegistry,
   type ServiceConfig,
 } from '@chronos/service-kit';
-import { Redis } from 'ioredis';
+import { redisFromConfig } from '@chronos/redis';
+import type { Redis } from 'ioredis';
 import type { discoveryConfig } from './config.js';
 import { type FeedCache, MemoryFeedCache, RedisFeedCache } from './feed/feed-cache.js';
 import { FeedService } from './feed/feed.service.js';
@@ -40,7 +41,7 @@ export function createDiscoveryRuntime(
 ): DiscoveryRuntime {
   const redis =
     overrides.cache === undefined
-      ? new Redis(config.REDIS_URL.reveal(), { maxRetriesPerRequest: 2 })
+      ? redisFromConfig(config.REDIS_URL.reveal(), config, { maxRetriesPerRequest: 2 })
       : undefined;
   if (redis) {
     readiness.register('redis', async () => {

@@ -1,5 +1,6 @@
 import { redisUrl } from '@chronos/config';
 import { z } from 'zod';
+import { redisIamConfig } from '@chronos/redis';
 
 const address = z.string().regex(/^[A-Za-z0-9.-]+:\d{1,5}$/);
 
@@ -7,6 +8,8 @@ const address = z.string().regex(/^[A-Za-z0-9.-]+:\d{1,5}$/);
 export const discoveryConfig = {
   /** Feed lists: account ids only, kept 15 minutes. */
   REDIS_URL: redisUrl,
+  /** IAM sign-in to ElastiCache (ADR-0033). Unset locally. */
+  ...redisIamConfig,
   /** host:port of profile: FindCandidates. */
   PROFILE_GRPC_ADDRESS: address.default('127.0.0.1:50053'),
   /** host:port of matching: FilterCandidates. */

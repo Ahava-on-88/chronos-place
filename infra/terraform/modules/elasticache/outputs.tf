@@ -13,7 +13,17 @@ output "security_group_id" {
   value       = aws_security_group.redis.id
 }
 
-output "auth_token_secret_arn" {
-  description = "Secrets Manager ARN containing the Redis auth token."
-  value       = aws_secretsmanager_secret.auth_token.arn
+output "cache_name" {
+  description = "Serverless cache name, for REDIS_IAM_CACHE_NAME."
+  value       = aws_elasticache_serverless_cache.this.name
+}
+
+output "app_user" {
+  description = "IAM user the services sign in as, for REDIS_IAM_USER."
+  value       = aws_elasticache_user.app.user_name
+}
+
+output "connect_policy_arn" {
+  description = "IAM policy to attach to each Redis-using service's AWS role."
+  value       = aws_iam_policy.connect.arn
 }
