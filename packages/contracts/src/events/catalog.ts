@@ -29,7 +29,16 @@ export const eventSchemas = {
   /** Each service confirms once its data is deleted; identity marks the account erased after all confirm. */
   'account.erasure_confirmed': eventEnvelope(
     'account.erasure_confirmed',
-    ['profile', 'discovery', 'matching', 'messaging', 'moderation', 'notifications', 'payments'],
+    [
+      'profile',
+      'discovery',
+      'matching',
+      'messaging',
+      'moderation',
+      'notifications',
+      'payments',
+      'safety',
+    ],
     strictObject({
       accountId,
       service: z.enum([
@@ -40,6 +49,7 @@ export const eventSchemas = {
         'notifications',
         'payments',
         'discovery',
+        'safety',
       ]),
     }),
   ),

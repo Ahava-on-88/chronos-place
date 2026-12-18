@@ -60,6 +60,7 @@ export const identityConfig = {
           'moderation',
           'notifications',
           'payments',
+          'safety',
         ]),
       ),
     ),

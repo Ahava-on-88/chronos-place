@@ -19,6 +19,7 @@ const SERVICES = [
   'moderation',
   'notifications',
   'payments',
+  'safety',
   'disclosure-service',
 ];
 

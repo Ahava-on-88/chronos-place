@@ -10,6 +10,7 @@ export const PRODUCERS = [
   'moderation',
   'notifications',
   'payments',
+  'safety',
 ] as const;
 export type Producer = (typeof PRODUCERS)[number];
 

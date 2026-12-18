@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package chronos.safety.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Date safety (TASKS M5.7): a trusted contact who hears from us when a member misses a check-in
+// after meeting someone.
+//
+// Conventions
+// - Callers are authenticated by mTLS identity and checked against a per-method allow-list (M2.5).
+// - Nothing here is about health. Messages to a trusted contact never name the app or a condition;
+//   they come from "Safety check-in" (decision 2026-12-18).
+// - The contact's email address is never returned in full: only a hint like "t***@example.com".
+// - Date safety is free on every plan (PRD pricing ethics).
+service SafetyService {
+  // The member's trusted contact and whether they have agreed, if one is set. Caller: gateway.
+  rpc GetSafety(GetSafetyRequest) returns (GetSafetyResponse);
+  // Sets or replaces the member's trusted contact and emails them a link to agree. Alerts go only
+  // to a contact who agreed. At most 5 invitations per member in 24 hours (RESOURCE_EXHAUSTED).
+  // Caller: gateway.
+  rpc SetTrustedContact(SetTrustedContactRequest) returns (SetTrustedContactResponse);
+  // The contact agrees, with the token from their email link. The token works once and for 7 days.
+  // NOT_FOUND for an unknown, used or expired token. Caller: gateway (no member session).
+  rpc ConfirmTrustedContact(ConfirmTrustedContactRequest) returns (ConfirmTrustedContactResponse);
+  // Removes the member's trusted contact. Safe to repeat. Caller: gateway.
+  rpc RemoveTrustedContact(RemoveTrustedContactRequest) returns (RemoveTrustedContactResponse);
+}
+
+message TrustedContact {
+  // What the member calls them, as the member typed it.
+  string name = 1;
+  // The address with most of the local part hidden.
+  string email_hint = 2;
+  // Unset until the contact opens the link and agrees.
+  google.protobuf.Timestamp confirmed_at = 3;
+}
+
+message GetSafetyRequest {
+  string account_id = 1;
+}
+
+message GetSafetyResponse {
+  // Unset when the member has no trusted contact.
+  TrustedContact contact = 1;
+}
+
+message SetTrustedContactRequest {
+  string account_id = 1;
+  // What the member calls the contact, 1 to 60 characters.
+  string contact_name = 2;
+  string contact_email = 3;
+  // How the contact knows the member, used in the emails, 1 to 60 characters.
+  string member_name = 4;
+}
+
+message SetTrustedContactResponse {
+  TrustedContact contact = 1;
+}
+
+message ConfirmTrustedContactRequest {
+  string token = 1;
+}
+
+message ConfirmTrustedContactResponse {
+  // The member's name as they gave it, so the page can say whom the contact agreed to help.
+  string member_name = 1;
+}
+
+message RemoveTrustedContactRequest {
+  string account_id = 1;
+}
+
+message RemoveTrustedContactResponse {}
