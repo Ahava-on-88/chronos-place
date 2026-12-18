@@ -5,7 +5,7 @@ Two workflows run on every pull request and on pushes to `main`. Each ends in a 
 | Workflow | Jobs | Gate |
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | `verify` (lint, typecheck, unit tests, build, banned dependencies), `integration` (local stack, vault isolation, Testcontainers KMS tests, service template image and Trivy), `privacy` (`pnpm test:privacy`), `contracts-breaking` (Buf, PRs only) | **CI gate** |
-| `.github/workflows/security.yml` | `semgrep`, `gitleaks`, `osv-scanner`, `trivy-fs`, `checkov` (also weekly, because advisories appear without code changes) | **Security gate** |
+| `.github/workflows/security.yml` | `semgrep`, `gitleaks`, `osv-scanner`, `trivy-fs`, `checkov`, `zap-baseline` (also weekly, because advisories appear without code changes) | **Security gate** |
 
 ## First run
 
@@ -30,6 +30,7 @@ Until this is done, a failing check is visible but does not block a merge.
 - No Turborepo remote cache and no telemetry from build tools.
 - Semgrep downloads its rule packs from the Semgrep registry (metrics off); source code never leaves the runner. Repo-specific rules live in `.semgrep/`.
 - Checkov runs with `--skip-download` so it does not contact its vendor.
+- The ZAP baseline (M7.6) builds and starts the web app on the runner and runs ZAP's passive scan against it: it reads pages and responses and sends no attacks. Add-on updates are off. The job fails on any high-risk finding; medium and low findings are listed in the log and in the `zap-baseline-report` artifact (14 days).
 - Scanner exceptions: `.trivyignore` (reason, owner and an expiry date for every entry) and `.gitleaks.toml` (narrow allow-lists for synthetic test data). Keep both small.
 
 ## Running the checks locally
