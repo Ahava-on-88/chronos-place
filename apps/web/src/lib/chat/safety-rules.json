@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "notes": "In-chat safety checks (TASKS M5.4, PRD Trust and safety). Patterns are case-insensitive regular expressions matched on this device only; nothing about a match is sent anywhere. Change the data, not the code. The support line numbers must be confirmed with the organisations before launch.",
+  "incoming": {
+    "money": [
+      "\\b(send|lend|loan|transfer|wire|pay|e-?wallet|ewallet)\\b.{0,40}\\b(money|cash|rand|r\\s?\\d+|\\d+\\s?rand|funds|fee|airtime|voucher|gift\\s?card)\\b",
+      "\\b(money|cash|airtime|voucher|gift\\s?card)\\b.{0,30}\\b(send|transfer|need|borrow|lend)\\b",
+      "\\b(bank (details|account)|account number|western union|moneygram|cash ?send|e-?wallet)\\b",
+      "\\b(customs|hospital|medical|clearance) (fee|bill|payment)s?\\b"
+    ],
+    "offPlatform": [
+      "\\bwhats\\s?app\\b",
+      "\\btelegram\\b",
+      "\\bsignal app\\b",
+      "\\b(text|call|message) me (on|at)\\b",
+      "\\b(\\+?27|0)[\\s-]?[6-8]\\d[\\s-]?\\d{3}[\\s-]?\\d{4}\\b",
+      "\\bhttps?://\\S+",
+      "\\b(bit\\.ly|t\\.me|wa\\.me)/\\S*"
+    ],
+    "crypto": [
+      "\\b(bitcoin|btc|usdt|tether|ethereum|crypto(currency)?|binance|luno|forex|trading platform|investment platform)\\b",
+      "\\b(double|triple) your (money|investment)\\b",
+      "\\bguaranteed (returns?|profit)\\b"
+    ]
+  },
+  "outgoing": {
+    "unkind": [
+      "\\b(diseased|infected|unclean|damaged goods)\\b",
+      "\\b(you('| a)?re|ur) (disgusting|worthless|pathetic|ugly|stupid)\\b",
+      "\\b(shut up|go away and die|nobody wants you)\\b"
+    ],
+    "distress": [
+      "\\b(kill|hurt|harm) myself\\b",
+      "\\bend (it all|my life)\\b",
+      "\\b(want|wanting|going) to die\\b",
+      "\\bsuicid(e|al)\\b",
+      "\\bno (reason|point) (to|in) (live|living)\\b",
+      "\\bbetter off (dead|without me)\\b"
+    ]
+  },
+  "supportLines": [
+    { "name": "SADAG Suicide Crisis Helpline", "phone": "0800 567 567", "hours": "24 hours" },
+    { "name": "Police emergency", "phone": "10111", "hours": "24 hours" }
+  ]
+}

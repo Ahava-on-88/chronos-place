@@ -302,6 +302,69 @@ test('two matched members chat, with only ciphertext reaching the server', async
   await kagiso.context.close();
 });
 
+test('warns about money requests and hurtful drafts on the device only (M5.4)', async ({
+  browser,
+}) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  // Thandi's chat opens first so her keys are published before Kagiso writes.
+  await thandi.page.goto(`/chat/${MATCH}`);
+  await kagiso.page.goto(`/chat/${MATCH}`);
+
+  await composer(kagiso.page, 'Thandi').fill('Can you send me R500 for airtime?');
+  await kagiso.page.getByRole('button', { name: 'Send' }).click();
+  await expect(thandi.page.getByRole('log').getByText(/send me R500/)).toBeVisible();
+  await expect(thandi.page.getByRole('note')).toContainText('This message mentions money.');
+  await expect(
+    thandi.page.getByRole('note').getByRole('button', { name: 'Report this message' }),
+  ).toBeVisible();
+  await expectAccessible(thandi.page, 'money warning');
+
+  await composer(thandi.page, 'Kagiso').fill("You're pathetic");
+  await thandi.page.getByRole('button', { name: 'Send' }).click();
+  const dialog = thandi.page.getByRole('dialog');
+  await expect(dialog).toContainText('This might come across as hurtful.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(composer(thandi.page, 'Kagiso')).toHaveValue("You're pathetic");
+  await expect(thandi.page.getByRole('log').getByText("You're pathetic")).toHaveCount(0);
+
+  // Nothing about the warnings reached the server.
+  const sent = JSON.stringify([...thandi.calls, ...kagiso.calls].map((c) => c.variables));
+  expect(sent).not.toContain('mentions money');
+  expect(sent).not.toContain('pathetic');
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
+test('hides received messages with words the member chose (M5.6)', async ({ browser }) => {
+  const relay = new Relay();
+  const thandi = await member(browser, relay, THANDI, KAGISO);
+  const kagiso = await member(browser, relay, KAGISO, THANDI);
+  await kagiso.page.goto(`/chat/${MATCH}`);
+  await thandi.page.goto(`/chat/${MATCH}`);
+
+  await kagiso.page.getByRole('button', { name: 'Hidden words' }).click();
+  const dialog = kagiso.page.getByRole('dialog', { name: 'Hide messages with these words' });
+  await dialog.getByRole('textbox').fill('pineapple');
+  await expectAccessible(kagiso.page, 'hidden words');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  await composer(thandi.page, 'Kagiso').fill('Do you like Pineapple on pizza?');
+  await thandi.page.getByRole('button', { name: 'Send' }).click();
+  const log = kagiso.page.getByRole('log');
+  await expect(log.getByText('Hidden because it contains a word you chose.')).toBeVisible();
+  await expect(log.getByText('Do you like Pineapple on pizza?')).toHaveCount(0);
+  await log.getByRole('button', { name: 'Show message' }).click();
+  await expect(log.getByText('Do you like Pineapple on pizza?')).toBeVisible();
+
+  // The list never reached the server.
+  const sent = JSON.stringify([...thandi.calls, ...kagiso.calls].map((c) => c.variables));
+  expect(sent).not.toContain('pineapple');
+  await thandi.context.close();
+  await kagiso.context.close();
+});
+
 test('shows a new message in the tab title without saying who or what', async ({ browser }) => {
   const relay = new Relay();
   const thandi = await member(browser, relay, THANDI, KAGISO);
