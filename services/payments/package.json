@@ -26,6 +26,8 @@
     "@chronos/events": "workspace:*",
     "@chronos/logger": "workspace:*",
     "@chronos/service-kit": "workspace:*",
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/microservices": "^12.6.3",

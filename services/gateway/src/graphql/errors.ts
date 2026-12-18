@@ -7,6 +7,8 @@ export const CLIENT_CODES = new Set([
   'BAD_USER_INPUT',
   'NOT_AVAILABLE',
   'RATE_LIMITED',
+  /** A Free member has used today's likes (M6.3); retryAfterSeconds says when more come. */
+  'LIKE_LIMIT_REACHED',
   'FAILED_PRECONDITION',
   'VERIFICATION_REQUIRED',
   'PROFILE_REQUIRED',

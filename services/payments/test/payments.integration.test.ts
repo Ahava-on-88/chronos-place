@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createEvent } from '@chronos/contracts/events';
+import { Tier } from '@chronos/contracts/payments';
+import { firstValueFrom as call } from 'rxjs';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../src/db/migrate.js';
@@ -75,6 +77,18 @@ describe('payments service', () => {
     const older = rc(account, { type: 'EXPIRATION', event_timestamp_ms: Date.now() - DAY });
     expect(await (await service.webhook(older)).json()).toEqual({ status: 'stale' });
     expect((await store.get(account)).tier).toBe('premium');
+  });
+
+  it('answers the plan over gRPC, Free for a member with no purchase', async () => {
+    const account = randomUUID();
+    expect((await call(service.client.getEntitlement({ accountId: account }))).tier).toBe(
+      Tier.TIER_FREE,
+    );
+    await service.webhook(rc(account, { entitlement_ids: ['premium'] }));
+    const plan = await call(service.client.getEntitlement({ accountId: account }));
+    expect(plan.tier).toBe(Tier.TIER_PREMIUM);
+    expect(plan.expiresAt).toBeDefined();
+    await expect(call(service.client.getEntitlement({ accountId: 'nope' }))).rejects.toThrow();
   });
 
   it('ignores anonymous users and the other environment', async () => {
