@@ -63,6 +63,11 @@ type Query {
   response is never cached. At most 5 per hour.
   """
   myDataExport: DataExport!
+  """
+  The member's trusted contact and open check-in (M5.7, ADR-0034). Signing in is enough: safety is
+  never behind the selfie check.
+  """
+  dateSafety: DateSafety!
 }
 
 type Mutation {
@@ -138,6 +143,29 @@ type Mutation {
 
   "Asks for a person to review the latest failed selfie check (offered after 3 failures)."
   requestVerificationReview: Verification!
+
+  """
+  Sets the member's trusted contact (ADR-0034) and emails them a link to agree, from "Safety
+  check-in". Replaces any earlier contact, who must agree again. At most 5 a day.
+  """
+  setTrustedContact(input: TrustedContactInput!): TrustedContact!
+  "Removes the member's trusted contact. Always true."
+  removeTrustedContact: Boolean!
+  """
+  The contact agrees, with the code after "#" in their link. No sign-in: the contact needn't be a
+  member. Fails with NOT_FOUND for a used, expired or unknown link.
+  """
+  confirmTrustedContact(linkCode: String!): TrustedContactConfirmation!
+  """
+  Starts a check-in due 15 minutes to 24 hours from now. Needs a contact who agreed
+  (FAILED_PRECONDITION) and no open check-in (CONFLICT). If the member doesn't check in by
+  then, the contact is emailed once.
+  """
+  startCheckIn(input: CheckInInput!): CheckIn!
+  "The member is safe: closes the open check-in, and emails an all-clear if the contact was alerted. Always true."
+  checkInSafe: Boolean!
+  "Cancels the open check-in if its time hasn't passed. Always true."
+  cancelCheckIn: Boolean!
 
   """
   Texts a fresh code to the member's own number to confirm account deletion (ADR-0025). It can
@@ -746,4 +774,51 @@ type HealthViewer {
   lastViewedAt: DateTime!
   viewCount: Int!
   hasActiveGrant: Boolean!
+}
+
+"Date safety (M5.7, ADR-0034). Nothing here is about health."
+type DateSafety {
+  trustedContact: TrustedContact
+  "The open check-in, if any."
+  checkIn: CheckIn
+}
+
+type TrustedContact {
+  "What the member calls them."
+  name: String!
+  "The address with most of it hidden, e.g. t***@example.com."
+  emailHint: String!
+  "Alerts go only to a contact who agreed."
+  confirmed: Boolean!
+  confirmedAt: DateTime
+}
+
+input TrustedContactInput {
+  "What the member calls the contact, 1 to 60 characters."
+  name: String!
+  email: String!
+  "The name the contact knows the member by, 1 to 60 characters. Used in the emails."
+  yourName: String!
+}
+
+type TrustedContactConfirmation {
+  "The name the member gave, so the page can say who the contact agreed to look out for."
+  memberName: String!
+}
+
+type CheckIn {
+  id: ID!
+  dueAt: DateTime!
+  "The plans the member wrote, shown only to them and their contact."
+  plans: String
+  "When the contact was emailed because the time passed."
+  alertedAt: DateTime
+}
+
+input CheckInInput {
+  dueAt: DateTime!
+  "Where and with whom, up to 500 characters. Sent to the contact only if they're alerted or sharePlansNow is true."
+  plans: String
+  "Emails the plans to the contact now."
+  sharePlansNow: Boolean = false
 }

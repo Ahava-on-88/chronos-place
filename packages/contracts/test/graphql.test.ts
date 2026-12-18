@@ -240,10 +240,15 @@ describe('generated types and public operations', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('lists only real mutations as public, and only the sign-in ones', () => {
+  it('lists only real mutations as public: sign-in, and a trusted contact agreeing', () => {
     const mutations = Object.keys(schema.getMutationType()?.getFields() ?? {});
     for (const name of PUBLIC_MUTATIONS) expect(mutations).toContain(name);
-    expect([...PUBLIC_MUTATIONS]).toEqual(['requestOtp', 'verifyOtp', 'refreshSession']);
+    expect([...PUBLIC_MUTATIONS]).toEqual([
+      'requestOtp',
+      'verifyOtp',
+      'refreshSession',
+      'confirmTrustedContact',
+    ]);
   });
 
   it('lists only real root fields as allowed during onboarding', () => {

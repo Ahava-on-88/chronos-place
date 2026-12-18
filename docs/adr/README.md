@@ -37,3 +37,4 @@ Status values: Proposed, Accepted, Superseded. Decisions below were taken by the
 | 0031 | Reports from a chat: evidence sealed on the device to a moderation key (HPKE), intake service, severity from category, report and block | Accepted (retention open with counsel) |
 | 0032 | Chat photos and voice notes: encrypted in the browser with a key per file, metadata removed from photos, ciphertext-only storage, deleted with the match or after 30 days | Accepted |
 | 0033 | Redis sign-in with AWS IAM: no password, a connect policy per service role, one shared client that signs short-lived tokens | Accepted |
+| 0034 | Date safety: a trusted contact who agrees first, at most 5 invitations a day, emails from "Safety check-in" that never name the app, Mailpit until a provider is chosen | Accepted |

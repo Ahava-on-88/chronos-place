@@ -37,6 +37,10 @@
       "types": "./dist/gen/chronos/payments/v1/payments.d.ts",
       "default": "./dist/gen/chronos/payments/v1/payments.js"
     },
+    "./safety": {
+      "types": "./dist/gen/chronos/safety/v1/safety.d.ts",
+      "default": "./dist/gen/chronos/safety/v1/safety.js"
+    },
     "./events": {
       "types": "./dist/src/events/index.d.ts",
       "default": "./dist/src/events/index.js"
