@@ -4,16 +4,25 @@ package chronos.moderation.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// Report intake (TASKS M4.5, ADR-0031). Queues, review and enforcement are M5.
+// Report intake (TASKS M4.5, ADR-0031), and review queues and enforcement (TASKS M5.1).
 //
 // Conventions
 // - Callers are authenticated by mTLS identity and checked against a per-method allow-list (M2.5).
 // - Evidence is sealed on the reporter's device to the moderation public key (HPKE). The service
 //   stores ciphertext it cannot open, and never logs it or its size.
 // - Severity comes from the category (ADR-0031 c); the caller never sets it.
+// - Staff decisions carry reason codes, never free text: a note typed by a moderator could name a
+//   condition, and health data never leaves restricted/ (CLAUDE.md rule 1).
+// - staff_id is the staff member's identity as the admin console verified it (OIDC, TASKS M5.2).
 service ModerationService {
   // Records one report and its sealed evidence, and publishes report.created. Caller: gateway.
   rpc SubmitReport(SubmitReportRequest) returns (SubmitReportResponse);
+  // Open reports, most urgent first: severity, then oldest. Caller: admin.
+  rpc ListQueue(ListQueueRequest) returns (ListQueueResponse);
+  // A moderator takes an open report to review; one reviewer at a time. Caller: admin.
+  rpc ClaimReport(ClaimReportRequest) returns (ClaimReportResponse);
+  // Closes a claimed report with an action and a reason code, and tells the reporter. Caller: admin.
+  rpc ResolveReport(ResolveReportRequest) returns (ResolveReportResponse);
 }
 
 enum ReportCategory {
@@ -29,6 +38,44 @@ enum ReportCategory {
 enum ReportStatus {
   REPORT_STATUS_UNSPECIFIED = 0;
   REPORT_STATUS_RECEIVED = 1;
+  REPORT_STATUS_IN_REVIEW = 2;
+  // Closed with an action against the subject.
+  REPORT_STATUS_ACTIONED = 3;
+  // Closed with no action.
+  REPORT_STATUS_DISMISSED = 4;
+}
+
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_LOW = 1;
+  SEVERITY_MEDIUM = 2;
+  SEVERITY_HIGH = 3;
+  SEVERITY_CRITICAL = 4;
+}
+
+enum Action {
+  ACTION_UNSPECIFIED = 0;
+  ACTION_NO_ACTION = 1;
+  ACTION_WARN = 2;
+  // For suspend_days days.
+  ACTION_SUSPEND = 3;
+  ACTION_BAN = 4;
+  // Removes photo_id from the subject's profile.
+  ACTION_REMOVE_PHOTO = 5;
+}
+
+// Why a report was closed. Codes only, never free text.
+enum Reason {
+  REASON_UNSPECIFIED = 0;
+  REASON_SCAM = 1;
+  REASON_HARASSMENT = 2;
+  REASON_OUTING_THREAT = 3;
+  REASON_FAKE_PROFILE = 4;
+  REASON_UNDERAGE = 5;
+  REASON_PROHIBITED_PHOTO = 6;
+  REASON_OTHER_POLICY = 7;
+  // Only with ACTION_NO_ACTION.
+  REASON_NOT_A_VIOLATION = 8;
 }
 
 message SealedEvidence {
@@ -54,4 +101,57 @@ message SubmitReportResponse {
   string report_id = 1;
   ReportStatus status = 2;
   google.protobuf.Timestamp created_at = 3;
+}
+
+message QueueItem {
+  string report_id = 1;
+  string subject_account_id = 2;
+  ReportCategory category = 3;
+  Severity severity = 4;
+  ReportStatus status = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // When the response target for its severity runs out.
+  google.protobuf.Timestamp due_at = 7;
+  bool overdue = 8;
+  // Empty until a moderator claims it.
+  string reviewer_staff_id = 9;
+  bool has_evidence = 10;
+}
+
+message ListQueueRequest {
+  string staff_id = 1;
+  // At most 100; 0 means 50.
+  int32 page_size = 2;
+  // From the previous response; empty for the first page.
+  string page_token = 3;
+}
+message ListQueueResponse {
+  repeated QueueItem items = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message ClaimReportRequest {
+  string report_id = 1;
+  string staff_id = 2;
+}
+message ClaimReportResponse {
+  QueueItem item = 1;
+}
+
+message ResolveReportRequest {
+  string report_id = 1;
+  string staff_id = 2;
+  Action action = 3;
+  Reason reason = 4;
+  // ACTION_SUSPEND only: 1 to 365.
+  int32 suspend_days = 5;
+  // ACTION_REMOVE_PHOTO only.
+  string photo_id = 6;
+}
+message ResolveReportResponse {
+  string report_id = 1;
+  ReportStatus status = 2;
+  // The recorded action's id.
+  string action_id = 3;
 }

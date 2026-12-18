@@ -424,6 +424,9 @@ Schemas live in `packages/contracts/events` (zod + JSON Schema). Health data is 
 | match.created / match.ended | matching | matchId, accountIds |
 | block.created | matching | blockerId, blockedId |
 | report.created | moderation | reportId, subjectId, severity |
+| member.sanctioned | moderation | accountId, action (warn, suspend, ban), until |
+| photo.removed | moderation | photoId, accountId |
+| report.resolved | moderation | reportId, reporterId, outcome (action_taken, no_action) |
 | photo.uploaded | profile | photoId, accountId |
 | entitlement.changed | payments | accountId, tier |
 

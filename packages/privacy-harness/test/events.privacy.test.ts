@@ -25,6 +25,9 @@ const data: Record<Topic, Record<string, unknown>> = {
   'match.ended': { matchId: M, accountIds: [A, B] },
   'block.created': { blockerId: A, blockedId: B },
   'report.created': { reportId: M, subjectId: A, severity: 'high' },
+  'member.sanctioned': { accountId: A, action: 'ban' },
+  'photo.removed': { photoId: M, accountId: A },
+  'report.resolved': { reportId: M, reporterId: B, outcome: 'no_action' },
   'photo.uploaded': { photoId: M, accountId: A },
   'entitlement.changed': { accountId: A, tier: 'plus' },
 };

@@ -33,6 +33,15 @@ const samples: Record<Topic, { producer: string; data: Record<string, unknown> }
     producer: 'moderation',
     data: { reportId: M, subjectId: A, severity: 'high' },
   },
+  'member.sanctioned': {
+    producer: 'moderation',
+    data: { accountId: A, action: 'suspend', until: NOW.toISOString() },
+  },
+  'photo.removed': { producer: 'moderation', data: { photoId: M, accountId: A } },
+  'report.resolved': {
+    producer: 'moderation',
+    data: { reportId: M, reporterId: A, outcome: 'action_taken' },
+  },
   'photo.uploaded': { producer: 'profile', data: { photoId: M, accountId: A } },
   'entitlement.changed': { producer: 'payments', data: { accountId: A, tier: 'plus' } },
 };
@@ -58,6 +67,9 @@ describe('event catalog', () => {
         'match.ended',
         'block.created',
         'report.created',
+        'member.sanctioned',
+        'photo.removed',
+        'report.resolved',
         'photo.uploaded',
         'entitlement.changed',
       ].sort(),
@@ -185,6 +197,8 @@ describe('partition keys', () => {
     expect(partitionKey(parseEvent('match.ended', valid('match.ended')))).toBe(M);
     expect(partitionKey(parseEvent('block.created', valid('block.created')))).toBe(A);
     expect(partitionKey(parseEvent('report.created', valid('report.created')))).toBe(M);
+    expect(partitionKey(parseEvent('member.sanctioned', valid('member.sanctioned')))).toBe(A);
+    expect(partitionKey(parseEvent('report.resolved', valid('report.resolved')))).toBe(M);
   });
 });
 
