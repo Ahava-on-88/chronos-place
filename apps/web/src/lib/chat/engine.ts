@@ -18,6 +18,9 @@ import {
 import { decryptFile, encryptFile, type FileKey } from './media';
 import { decodePayload, encodePayload, MAX_TEXT_LENGTH, type Payload } from './message';
 import type { ChatVault } from './vault';
+import { normalizeWords } from './filters';
+
+const HIDDEN_WORDS_KEY = 'settings:hidden-words';
 
 /** One-time keys kept on the server: top up below the low mark, back to the target. */
 export const ONE_TIME_KEYS_TARGET = 50;
@@ -643,6 +646,17 @@ export class ChatEngine {
   // ---- history ---------------------------------------------------------------------------------
 
   /** A chat's history, oldest first. */
+  /** The member's hidden words (M5.6), kept in the encrypted vault on this device only. */
+  async hiddenWords(): Promise<string[]> {
+    return normalizeWords((await this.#vault.get<string[]>(HIDDEN_WORDS_KEY)) ?? []);
+  }
+
+  async setHiddenWords(words: readonly string[]): Promise<string[]> {
+    const clean = normalizeWords(words);
+    await this.#vault.put(HIDDEN_WORDS_KEY, clean);
+    return clean;
+  }
+
   async history(matchId: string): Promise<ChatItem[]> {
     const items: ChatItem[] = [];
     for (const key of await this.#vault.keys(`msg:${matchId}:`)) {

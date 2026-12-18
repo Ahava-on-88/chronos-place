@@ -108,3 +108,13 @@ export const SAFETY_COPY = {
   distressBody: 'Free, confidential support is there any time. Nobody else is told you saw this.',
   dismiss: 'Close',
 } as const;
+
+/** Member message filters (M5.6). PROPOSED 2026-12-15, waiting for product approval. */
+export const FILTER_COPY = {
+  open: 'Hidden words',
+  title: 'Hide messages with these words',
+  help: 'Separate words or phrases with commas. Messages that contain them are hidden until you choose to see them. Your list stays in this browser only.',
+  save: 'Save',
+  hidden: 'Hidden because it contains a word you chose.',
+  show: 'Show message',
+} as const;
