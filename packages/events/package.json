@@ -30,7 +30,7 @@
   "devDependencies": {
     "@chronos/config": "workspace:*",
     "@chronos/tsconfig": "workspace:*",
-    "@testcontainers/redpanda": "^12.2.2",
+    "@testcontainers/redpanda": "^12.2.3",
     "zod": "^4.6.7"
   }
 }
