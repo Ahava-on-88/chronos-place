@@ -68,6 +68,7 @@ services/
   moderation/          reports, classifiers, review queues
   notifications/       push, email (never health content)
   payments/            subscriptions (RevenueCat webhooks)
+  safety/              date safety: trusted contacts, check-ins (never health content)
 restricted/
   disclosure-service/  ONLY service allowed to touch health data
   vault-db/            Health Vault schema + migrations
