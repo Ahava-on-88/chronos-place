@@ -21,6 +21,7 @@ import { Plans } from './plans/plans.js';
 import type { NudgeHub } from './chat/nudge-hub.js';
 import { RedisNudgeHub } from './chat/nudge-hub.js';
 import { ProfileClient } from './profile/profile-client.js';
+import { SafetyClient } from './safety/safety-client.js';
 
 export type GatewayConfig = ServiceConfig<typeof gatewayConfig>;
 
@@ -39,6 +40,8 @@ export interface GatewayRuntime {
   messaging: MessagingClient;
   moderation: ModerationClient;
   payments: PaymentsClient;
+  /** Trusted contacts and check-ins (M5.7). */
+  safety: SafetyClient;
   /** A member's plan and its limits (M6.3). Safety features never read it. */
   plans: Plans;
   /** The key apps seal report evidence to; undefined only in development without one. */
@@ -79,6 +82,7 @@ export function createGatewayRuntime(
     messaging?: MessagingClient;
     moderation?: ModerationClient;
     payments?: PaymentsClient;
+    safety?: SafetyClient;
     nudges?: NudgeHub;
     refreshLock?: RefreshLock;
     rateLimitStore?: RateLimitStore;
@@ -135,6 +139,12 @@ export function createGatewayRuntime(
     new PaymentsClient({
       address: config.PAYMENTS_GRPC_ADDRESS,
       credentials: grpcClientCredentials(config, 'payments'),
+    });
+  const safety =
+    overrides.safety ??
+    new SafetyClient({
+      address: config.SAFETY_GRPC_ADDRESS,
+      credentials: grpcClientCredentials(config, 'safety'),
     });
   const keys = new SigningKeyCache({
     fetch: async () =>
@@ -207,6 +217,7 @@ export function createGatewayRuntime(
     messaging,
     moderation,
     payments,
+    safety,
     plans,
     moderationKey,
     nudges,
@@ -227,6 +238,7 @@ export function createGatewayRuntime(
       messaging.close();
       moderation.close();
       payments.close();
+      safety.close();
       await nudges.close();
       redis?.disconnect();
     },
