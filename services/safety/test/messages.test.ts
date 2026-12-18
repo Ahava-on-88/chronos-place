@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { emailHint } from '../src/contact-hint.js';
-import { invitationEmail, SENDER_NAME } from '../src/email/messages.js';
+import {
+  alertEmail,
+  allClearEmail,
+  formatTime,
+  invitationEmail,
+  plansEmail,
+  SENDER_NAME,
+} from '../src/email/messages.js';
 
 /**
  * Words an email to a trusted contact must never contain: the app's name (decision 2026-12-18, it
@@ -16,6 +23,17 @@ const emails = [
     memberName: 'Sam',
     link: 'http://localhost:3000/safety/confirm#token',
   }),
+  plansEmail({
+    to: 'contact@example.test',
+    memberName: 'Sam',
+    dueAt: 'Friday 19 December at 21:30',
+  }),
+  alertEmail({
+    to: 'contact@example.test',
+    memberName: 'Sam',
+    dueAt: 'Friday 19 December at 21:30',
+  }),
+  allClearEmail({ to: 'contact@example.test', memberName: 'Sam' }),
 ];
 
 describe('emails to trusted contacts', () => {
@@ -35,6 +53,27 @@ describe('emails to trusted contacts', () => {
 
   it('let a stranger opt out by doing nothing', () => {
     expect(emails[0]?.text).toContain("If you don't know Sam");
+  });
+});
+
+describe('check-in emails', () => {
+  it('tell the contact what to do when a check-in is missed', () => {
+    const alert = alertEmail({
+      to: 'contact@example.test',
+      memberName: 'Sam',
+      dueAt: 'Friday 19 December at 21:30',
+      details: 'Dinner in Melville',
+    });
+    expect(alert.text).toContain('Friday 19 December at 21:30');
+    expect(alert.text).toContain('Dinner in Melville');
+    expect(alert.text).toContain('10111');
+    expect(alert.text).toContain('112');
+  });
+
+  it('give the time in the configured zone, on a 24-hour clock', () => {
+    expect(formatTime(new Date('2026-12-19T19:30:00Z'), 'Africa/Johannesburg')).toBe(
+      'Saturday 19 December at 21:30',
+    );
   });
 });
 

@@ -11,6 +11,7 @@ import { MATCHING_PROTO } from '../../src/matching/matching-client.js';
 import { MESSAGING_PROTO } from '../../src/messaging/messaging-client.js';
 import { MODERATION_PROTO } from '../../src/moderation/moderation-client.js';
 import { PAYMENTS_PROTO } from '../../src/payments/payments-client.js';
+import { SAFETY_PROTO } from '../../src/safety/safety-client.js';
 import { GrpcFailure } from './fake-identity.js';
 
 type Handler = (request: Record<string, unknown>) => unknown;
@@ -112,5 +113,11 @@ export class FakeModeration extends FakeGrpcService {
 export class FakePayments extends FakeGrpcService {
   constructor() {
     super(PAYMENTS_PROTO, 'chronos.payments.v1.PaymentsService');
+  }
+}
+
+export class FakeSafety extends FakeGrpcService {
+  constructor() {
+    super(SAFETY_PROTO, 'chronos.safety.v1.SafetyService');
   }
 }

@@ -15,6 +15,7 @@ import type {
   FakeMessaging,
   FakeModeration,
   FakePayments,
+  FakeSafety,
 } from './fake-matching.js';
 import { NudgeHub } from '../../src/chat/nudge-hub.js';
 import type { FakeProfile } from './fake-profile.js';
@@ -51,6 +52,7 @@ export async function startGateway(
     messaging?: FakeMessaging;
     moderation?: FakeModeration;
     payments?: FakePayments;
+    safety?: FakeSafety;
     /** Nudges are fed by the test; never Redis. */
     nudges?: NudgeHub;
     env?: Record<string, string>;
@@ -92,6 +94,7 @@ export async function startGateway(
       MESSAGING_GRPC_ADDRESS: `127.0.0.1:${String(options.messaging?.port ?? 1)}`,
       MODERATION_GRPC_ADDRESS: `127.0.0.1:${String(options.moderation?.port ?? 1)}`,
       PAYMENTS_GRPC_ADDRESS: `127.0.0.1:${String(options.payments?.port ?? 1)}`,
+      SAFETY_GRPC_ADDRESS: `127.0.0.1:${String(options.safety?.port ?? 1)}`,
       TRUSTED_PROXY_HOPS: '0',
       // Not contacted: the refresh lock is in memory in these tests.
       REDIS_URL: 'redis://127.0.0.1:1',

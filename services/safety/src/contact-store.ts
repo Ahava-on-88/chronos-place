@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createEvent } from '@chronos/contracts/events';
 import { and, count, eq, gt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { invitations, outbox, trustedContacts } from './db/schema.js';
+import { checkIns, invitations, outbox, trustedContacts } from './db/schema.js';
 import { outboxValues } from './events/outbox.js';
 
 /** Invitations a member may send in 24 hours: each one emails an address the member typed. */
@@ -120,11 +120,12 @@ export class ContactStore {
     await this.#db.delete(trustedContacts).where(eq(trustedContacts.accountId, accountId));
   }
 
-  /** Deletes everything about the member and confirms with account.erasure_confirmed (ADR-0025). */
+  /** Deletes the member's contact, invitations and check-ins, and confirms with account.erasure_confirmed (ADR-0025). */
   erase(accountId: string): Promise<void> {
     return this.#db.transaction(async (tx) => {
       await tx.delete(trustedContacts).where(eq(trustedContacts.accountId, accountId));
       await tx.delete(invitations).where(eq(invitations.accountId, accountId));
+      await tx.delete(checkIns).where(eq(checkIns.accountId, accountId));
       await tx
         .insert(outbox)
         .values(

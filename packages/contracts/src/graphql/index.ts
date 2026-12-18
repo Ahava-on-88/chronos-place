@@ -12,7 +12,13 @@ export const schemaPath = fileURLToPath(
  * Mutations callable without a session. Everything else requires authentication
  * (M1.3: "unauthenticated access blocked except OTP mutations").
  */
-export const PUBLIC_MUTATIONS = ['requestOtp', 'verifyOtp', 'refreshSession'] as const;
+export const PUBLIC_MUTATIONS = [
+  'requestOtp',
+  'verifyOtp',
+  'refreshSession',
+  // A trusted contact agrees through an emailed link and needn't be a member (ADR-0034).
+  'confirmTrustedContact',
+] as const;
 
 /**
  * Root fields a signed-in member may use before onboarding is finished (status PENDING_ONBOARDING):
