@@ -39,15 +39,23 @@ const int64 = z.union([
     .object({ low: z.number().int(), high: z.number().int() })
     .transform(({ low, high }) => high * 2 ** 32 + (low >>> 0)),
 ]);
-/** google.protobuf.Timestamp as it arrives. A missing field means the epoch, which is refused. */
-const timestamp = z
-  .object({
-    seconds: int64.optional(),
-    nanos: z.number().int().min(0).max(999_999_999).optional(),
-  })
-  .transform(
-    ({ seconds, nanos }) => new Date((seconds ?? 0) * 1000 + Math.floor((nanos ?? 0) / 1_000_000)),
-  );
+/**
+ * google.protobuf.Timestamp as it arrives: a Date where the contracts' Timestamp wrapper is loaded
+ * (as in the gateway), otherwise seconds and nanos. A missing field means the epoch, refused later.
+ */
+const timestamp = z.union([
+  z.date(),
+  z
+    .object({
+      seconds: int64.optional(),
+      nanos: z.number().int().min(0).max(999_999_999).optional(),
+    })
+    .transform(
+      ({ seconds, nanos }) =>
+        new Date((seconds ?? 0) * 1000 + Math.floor((nanos ?? 0) / 1_000_000)),
+    ),
+]);
+
 const startCheckIn = account.extend({
   dueAt: timestamp,
   details: z
