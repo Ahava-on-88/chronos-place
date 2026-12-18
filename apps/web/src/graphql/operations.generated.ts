@@ -196,6 +196,34 @@ export const OPERATIONS = {
   "Report": {
     "hash": "36ec43dcdeb7767a0054a54be56ce607f9559031ef80c879e33af516f5ee298d",
     "text": "mutation Report($input: ReportInput!) {\n  report(input: $input) {\n    id\n    status\n    createdAt\n    __typename\n  }\n}"
+  },
+  "DateSafety": {
+    "hash": "8db044444193c84f62f33597259a3113557e0aac933795fc74c2cefba90de473",
+    "text": "query DateSafety {\n  dateSafety {\n    trustedContact {\n      name\n      emailHint\n      confirmed\n      __typename\n    }\n    checkIn {\n      id\n      dueAt\n      plans\n      alertedAt\n      __typename\n    }\n    __typename\n  }\n}"
+  },
+  "SetTrustedContact": {
+    "hash": "a3621d6585def0be7883c19d3ea9a32c805746c6a10a93ffebdb33b879f058e3",
+    "text": "mutation SetTrustedContact($input: TrustedContactInput!) {\n  setTrustedContact(input: $input) {\n    name\n    emailHint\n    confirmed\n    __typename\n  }\n}"
+  },
+  "RemoveTrustedContact": {
+    "hash": "4ca11a3fd9631d22f1f7aece312228d05479e5705215d6e01c37bc3bb8e138fd",
+    "text": "mutation RemoveTrustedContact {\n  removeTrustedContact\n}"
+  },
+  "ConfirmTrustedContact": {
+    "hash": "948727a88b11390abd8f7da6e6009dec242a918f825b3854f06bd6150895bfd2",
+    "text": "mutation ConfirmTrustedContact($linkCode: String!) {\n  confirmTrustedContact(linkCode: $linkCode) {\n    memberName\n    __typename\n  }\n}"
+  },
+  "StartCheckIn": {
+    "hash": "6ac5b9f43ea779ffcc41926d87b30b93696049649643787f00680050d0bad3e3",
+    "text": "mutation StartCheckIn($input: CheckInInput!) {\n  startCheckIn(input: $input) {\n    id\n    dueAt\n    plans\n    alertedAt\n    __typename\n  }\n}"
+  },
+  "CheckInSafe": {
+    "hash": "c09dda72573735dde7cb8a06c62a1ee0f7d82d9922c3d557802908b2a79e46ac",
+    "text": "mutation CheckInSafe {\n  checkInSafe\n}"
+  },
+  "CancelCheckIn": {
+    "hash": "e0b30e531477ab0f1d55c08e9f684d9b077f79f90956aaba3559aa25e0982256",
+    "text": "mutation CancelCheckIn {\n  cancelCheckIn\n}"
   }
 } as const;
 

@@ -33,7 +33,12 @@ describe('approved operations (ADR-0021)', () => {
   });
 
   it('uses only the sign-in mutations without a session', () => {
-    const sessionless = new Set(['RequestOtp', 'VerifyOtp', 'RefreshSession']);
+    const sessionless = new Set([
+      'RequestOtp',
+      'VerifyOtp',
+      'RefreshSession',
+      'ConfirmTrustedContact',
+    ]);
     for (const [name, { text }] of Object.entries(OPERATIONS)) {
       const op = parse(text).definitions[0] as OperationDefinitionNode;
       const fields = op.selectionSet.selections.flatMap((s) =>

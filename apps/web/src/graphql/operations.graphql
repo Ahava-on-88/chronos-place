@@ -503,3 +503,55 @@ mutation Report($input: ReportInput!) {
     createdAt
   }
 }
+
+# Date safety (M5.7, ADR-0034)
+query DateSafety {
+  dateSafety {
+    trustedContact {
+      name
+      emailHint
+      confirmed
+    }
+    checkIn {
+      id
+      dueAt
+      plans
+      alertedAt
+    }
+  }
+}
+
+mutation SetTrustedContact($input: TrustedContactInput!) {
+  setTrustedContact(input: $input) {
+    name
+    emailHint
+    confirmed
+  }
+}
+
+mutation RemoveTrustedContact {
+  removeTrustedContact
+}
+
+mutation ConfirmTrustedContact($linkCode: String!) {
+  confirmTrustedContact(linkCode: $linkCode) {
+    memberName
+  }
+}
+
+mutation StartCheckIn($input: CheckInInput!) {
+  startCheckIn(input: $input) {
+    id
+    dueAt
+    plans
+    alertedAt
+  }
+}
+
+mutation CheckInSafe {
+  checkInSafe
+}
+
+mutation CancelCheckIn {
+  cancelCheckIn
+}
