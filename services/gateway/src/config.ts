@@ -55,6 +55,11 @@ export const gatewayConfig = {
     .string()
     .regex(/^[A-Za-z0-9.-]+:\d{1,5}$/)
     .default('127.0.0.1:50061'),
+  /** host:port of the safety service's gRPC API: trusted contacts and check-ins (M5.7). */
+  SAFETY_GRPC_ADDRESS: z
+    .string()
+    .regex(/^[A-Za-z0-9.-]+:\d{1,5}$/)
+    .default('127.0.0.1:50062'),
   /**
    * The moderation key apps seal report evidence to (ADR-0031 b): its id, and the X25519 public key
    * in unpadded base64 (from `pnpm --filter @chronos/chat-crypto moderation:keygen`). Public, not a
