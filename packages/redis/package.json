@@ -23,7 +23,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/credential-provider-node": "^3.973.0",
+    "@aws-sdk/credential-provider-node": "^3.973.2",
     "@smithy/signature-v4": "^5.7.6",
     "ioredis": "^6.2.0",
     "zod": "^4.6.7"
