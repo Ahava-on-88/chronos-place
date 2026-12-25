@@ -16,8 +16,8 @@
     "@eslint-community/eslint-plugin-eslint-comments": "^4.5.0",
     "@eslint/js": "^10.0.1",
     "eslint-plugin-jsx-a11y": "^6.10.2",
-    "globals": "^17.15.0",
-    "typescript-eslint": "^8.76.0"
+    "globals": "^17.15.1",
+    "typescript-eslint": "^8.77.0"
   },
   "peerDependencies": {
     "eslint": "^10.0.0"
